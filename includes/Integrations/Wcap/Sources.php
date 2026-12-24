@@ -36,12 +36,30 @@ class Sources {
 	protected static ?object $cart = null;
 
 	/**
-	 * The captured row's items whose product still exists — exactly the
-	 * rows Tyche's cart table renders.
+	 * The captured row's items whose product still exists — the rows
+	 * Tyche's cart table renders.
 	 *
 	 * @var array[]
 	 */
 	protected static array $items = array();
+
+	/**
+	 * Items Tyche's table adds to its Cart Total row. Its item loop resets
+	 * the running total whenever it meets a missing product, so only the
+	 * surviving lines after the last missing one are counted there.
+	 *
+	 * @var array[]
+	 */
+	protected static array $total_items = array();
+
+	/**
+	 * Whether Tyche's table renders for the captured row, vs. replacing
+	 * itself with its "Product no longer exists" notice (its `$p_exists`
+	 * flag is the last line's product lookup).
+	 *
+	 * @var bool
+	 */
+	protected static bool $table_renders = false;
 
 	/**
 	 * Captured cart recovery link (empty = none this render).
@@ -64,14 +82,19 @@ class Sources {
 	 * with the link so the render stage only ever uses a link captured
 	 * for the very row it renders (see recipient_recovery_url()).
 	 *
-	 * @param string      $url    Finished recovery track URL.
+	 * @param mixed       $url    Finished recovery track URL (string from Tyche).
 	 * @param mixed       $unused Tyche's literal false placeholder argument.
 	 * @param object|null $cart   Row from Tyche's abandoned cart history table.
-	 * @return string The URL, unchanged.
+	 * @return mixed The URL, unchanged.
 	 */
-	public static function capture_link( string $url, $unused = false, $cart = null ): string {
-		self::$recovery_url     = $url;
-		self::$recovery_cart_id = is_object( $cart ) && isset( $cart->id ) ? (int) $cart->id : 0;
+	public static function capture_link( $url, $unused = false, $cart = null ) {
+		// A third-party filter earlier on Tyche's hook returning a
+		// non-string leaves nothing to capture, and our callback must not
+		// fatal the send.
+		$valid = is_string( $url ) && '' !== $url;
+
+		self::$recovery_url     = $valid ? $url : '';
+		self::$recovery_cart_id = $valid && is_object( $cart ) && isset( $cart->id ) ? (int) $cart->id : 0;
 
 		return $url;
 	}
@@ -79,29 +102,53 @@ class Sources {
 	/**
 	 * Sets the cart row the render stage builds its context from.
 	 *
-	 * The row's renderable items are resolved here, once.
+	 * The row's product-existence lookups run here, once: the surviving
+	 * items (the table's rows), the running Cart Total subset and whether
+	 * the table or its "Product no longer exists" notice renders.
 	 *
 	 * @param object $cart Row from Tyche's abandoned cart history table.
 	 * @return void
 	 */
 	public static function set_cart( object $cart ): void {
-		self::$cart  = $cart;
-		self::$items = self::renderable_items( $cart );
+		self::$cart = $cart;
+
+		$existing    = array();
+		$total_items = array();
+		$last_exists = false;
+
+		foreach ( self::items( $cart ) as $item ) {
+			// Tyche's loop appends the row for every existing product.
+			if ( self::product_exists( $item ) ) {
+				$existing[]    = $item;
+				$total_items[] = $item;
+				$last_exists   = true;
+				continue;
+			}
+
+			// A missing product resets Tyche's running Cart Total, and
+			// its table-vs-notice switch reads the last line's lookup.
+			$total_items = array();
+			$last_exists = false;
+		}
+
+		self::$items         = $existing;
+		self::$total_items   = $total_items;
+		self::$table_renders = $last_exists;
 	}
 
 	/**
-	 * Whether the cart has anything to show — at least one item whose
-	 * product still exists.
+	 * Whether Tyche's cart table renders for the captured row.
 	 *
-	 * Tyche replaces its whole cart table with a "product no longer exists"
-	 * notice when none does, and the banner steps aside with it: one quoting
-	 * a cart total above that notice would promise a cart the customer
-	 * cannot recover.
+	 * Tyche swaps its whole table for a "Product no longer exists" notice
+	 * when its `$p_exists` flag is false, and that flag is just the last
+	 * line's product lookup. The banner steps aside with the table: one
+	 * wrapped around that notice would advertise a cart the email says
+	 * cannot be recovered.
 	 *
 	 * @return bool
 	 */
-	public static function has_items(): bool {
-		return array() !== self::$items;
+	public static function renders_table(): bool {
+		return self::$table_renders;
 	}
 
 	/**
@@ -116,6 +163,8 @@ class Sources {
 	public static function clear(): void {
 		self::$cart             = null;
 		self::$items            = array();
+		self::$total_items      = array();
+		self::$table_renders    = false;
 		self::$recovery_url     = '';
 		self::$recovery_cart_id = 0;
 	}
@@ -147,7 +196,7 @@ class Sources {
 			array(
 				'customer_first_name' => $first_name,
 				'customer_last_name'  => $last_name,
-				'cart_total'          => self::cart_total( $items, $mode ),
+				'cart_total'          => self::cart_total( $mode ),
 				'cart_currency'       => function_exists( 'get_woocommerce_currency' ) ? get_woocommerce_currency() : null,
 				'cart_items_count'    => $count > 0 ? $count : null,
 				'first_product_title' => $first['title'] ?? null,
@@ -179,7 +228,7 @@ class Sources {
 	 * @return string|null Recovery URL captured for this row, or null.
 	 */
 	protected static function recipient_recovery_url( object $cart ): ?string {
-		if ( '' === self::$recovery_url || ! isset( $cart->id ) ) {
+		if ( '' === self::$recovery_url || self::$recovery_cart_id < 1 || ! isset( $cart->id ) ) {
 			return null;
 		}
 
@@ -292,44 +341,34 @@ class Sources {
 	}
 
 	/**
-	 * The row's items whose product still exists — exactly the rows
-	 * Tyche's cart table renders.
+	 * Whether an item's product still exists — the lookup Tyche's cart
+	 * table performs for each line. The table looks the parent product up
+	 * for a variation line, so the same lookup decides here; a line whose
+	 * product is gone contributes nothing to the table and nothing to the
+	 * banner.
 	 *
-	 * The table looks the parent product up for a variation line, so the
-	 * same lookup decides here; a line whose product is gone contributes
-	 * nothing to the table and nothing to the banner.
-	 *
-	 * @param object $cart Cart row.
-	 * @return array[] Renderable items.
+	 * @param array $item Cart item.
+	 * @return bool
 	 */
-	protected static function renderable_items( object $cart ): array {
-		if ( ! function_exists( 'wc_get_product' ) ) {
-			return array();
-		}
-
-		$items = array();
-
-		foreach ( self::items( $cart ) as $item ) {
-			if ( wc_get_product( $item['product_id'] ) instanceof \WC_Product ) {
-				$items[] = $item;
-			}
-		}
-
-		return $items;
+	protected static function product_exists( array $item ): bool {
+		return function_exists( 'wc_get_product' ) && wc_get_product( $item['product_id'] ) instanceof \WC_Product;
 	}
 
 	/**
 	 * The cart total exactly as Tyche's cart table computes it.
 	 *
-	 * @param array[] $items Renderable items.
-	 * @param array   $mode  From tax_mode().
-	 * @return float|null Total, or null when it is not a positive amount.
+	 * Zero is returned as zero: a fully discounted cart prints $0.00 in
+	 * the table, so the banner must print the same rather than fall back
+	 * to the canvas default.
+	 *
+	 * @param array $mode From tax_mode().
+	 * @return float Total.
 	 */
-	protected static function cart_total( array $items, array $mode ): ?float {
+	protected static function cart_total( array $mode ): float {
 		$total = 0.0;
 		$tax   = 0.0;
 
-		foreach ( $items as $item ) {
+		foreach ( self::$total_items as $item ) {
 			$total += self::line_amount( $item, $mode['tested_tax'] );
 			$tax   += (float) $item['line_tax'];
 		}
@@ -338,7 +377,7 @@ class Sources {
 			$total += $tax;
 		}
 
-		return $total > 0 ? $total : null;
+		return $total;
 	}
 
 	/**

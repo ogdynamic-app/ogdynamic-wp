@@ -219,9 +219,10 @@ class WcapIntegration implements Integration {
 			Sources::set_cart( $cart );
 
 			// Tyche swaps its whole cart table for a "product no longer
-			// exists" notice when nothing in the cart can be rendered —
-			// the banner steps aside with it.
-			if ( Sources::has_items() ) {
+			// exists" notice unless the last line's product lookup
+			// succeeds; the banner steps aside with that notice rather
+			// than wrap a cart the email says cannot be recovered.
+			if ( Sources::renders_table() ) {
 				$position = (string) ( $banner['wcap']['position'] ?? '' );
 
 				if ( ! isset( self::PLACEMENTS[ $position ] ) ) {
