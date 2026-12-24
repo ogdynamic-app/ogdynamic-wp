@@ -12,27 +12,9 @@ use WP_Term;
 use WP_User;
 
 class ImageGenerator {
-
-	/**
-	 * Standard OG image dimensions.
-	 *
-	 * Mappings store the canvas' width/height; mappings without stored
-	 * dimensions fall back to these values, and the Twitter image link is
-	 * only emitted for this standard size.
-	 *
-	 * @var int
-	 */
 	public const OG_IMAGE_WIDTH  = 1200;
 	public const OG_IMAGE_HEIGHT = 630;
 
-	/**
-	 * Twitter's recommended summary_large_image dimensions (2:1).
-	 *
-	 * A canvas already sized for Twitter reuses the plain og:image URL as
-	 * the twitter:image link instead of the intent=twitter variant.
-	 *
-	 * @var int
-	 */
 	public const TWITTER_IMAGE_WIDTH  = 1200;
 	public const TWITTER_IMAGE_HEIGHT = 600;
 
@@ -41,27 +23,9 @@ class ImageGenerator {
 
 	protected static ?string $template_id = null;
 
-	/**
-	 * Dimensions of the mapped template as saved with the mapping.
-	 *
-	 * Null means the mapping has no stored dimensions and the standard
-	 * OG size applies.
-	 *
-	 * @var int|null
-	 */
 	protected static ?int $image_width  = null;
 	protected static ?int $image_height = null;
 
-	/**
-	 * Per-request product memo (post id => product, or false when none).
-	 *
-	 * WooCommerce's read path (read_meta()) is an uncached direct query
-	 * fetching every postmeta row of the product, so one wc_get_product()
-	 * per mapped product field would repeat identical queries on every
-	 * product page render. Keyed by post id, so loops stay correct.
-	 *
-	 * @var array<int, \WC_Product|false>
-	 */
 	protected static array $product_memo = array();
 
 	public static function get_template_key(): ?string {
@@ -126,15 +90,12 @@ class ImageGenerator {
 	}
 
 	public static function get_twitter_image_url(): string {
-		// A canvas already sized for Twitter needs no variant render.
 		if ( self::has_twitter_sized_image() ) {
 			return self::get_image_url();
 		}
 
 		$query = is_array( self::$query ) ? self::$query : array();
 
-		// Canvas render URLs take flat string params only; array-style
-		// config params are ignored by the render service.
 		$query['intent'] = 'twitter';
 
 		return self::get_template_url() . '?' . self::build_query( $query );
@@ -163,9 +124,6 @@ class ImageGenerator {
 	private static function get_mapping_for_key( string $key ): ?array {
 		$mapping = Template::get_mapping( $key );
 
-		// The default fallback only reads its option when one is actually
-		// configured — unmapped types on sites without a default mapping
-		// cost one query, not two.
 		if ( empty( $mapping ) && 'default' !== $key && FeatureFlags::enabled( FeatureFlags::OG_DEFAULT ) ) {
 			$mapping = Template::get_mapping( 'default' );
 		}
@@ -184,74 +142,28 @@ class ImageGenerator {
 		);
 	}
 
-	/**
-	 * Stored image width of the mapped template.
-	 *
-	 * Mappings saved without dimensions fall back to the standard OG width.
-	 *
-	 * @return int
-	 */
 	public static function get_image_width(): int {
 		return self::$image_width ?? self::OG_IMAGE_WIDTH;
 	}
 
-	/**
-	 * Stored image height of the mapped template.
-	 *
-	 * Mappings saved without dimensions fall back to the standard OG height.
-	 *
-	 * @return int
-	 */
 	public static function get_image_height(): int {
 		return self::$image_height ?? self::OG_IMAGE_HEIGHT;
 	}
 
-	/**
-	 * Whether the mapped image uses the standard OG dimensions.
-	 *
-	 * Twitter cards expect the standard 1200px x 630px size, so the
-	 * twitter image link is only emitted for it.
-	 *
-	 * @return bool
-	 */
 	public static function has_standard_og_image(): bool {
 		return self::OG_IMAGE_WIDTH === self::get_image_width()
 			&& self::OG_IMAGE_HEIGHT === self::get_image_height();
 	}
 
-	/**
-	 * Whether the mapped image matches Twitter's recommended dimensions.
-	 *
-	 * @return bool
-	 */
 	public static function has_twitter_sized_image(): bool {
 		return self::TWITTER_IMAGE_WIDTH === self::get_image_width()
 			&& self::TWITTER_IMAGE_HEIGHT === self::get_image_height();
 	}
 
-	/**
-	 * Whether a twitter image link may be emitted for the mapped image.
-	 *
-	 * True when the image is the standard OG size (rendered via the
-	 * intent=twitter variant) or Twitter's recommended size (reusing the
-	 * plain og:image URL). Other sizes send no twitter link at all.
-	 *
-	 * @return bool
-	 */
 	public static function has_twitter_image(): bool {
 		return self::has_standard_og_image() || self::has_twitter_sized_image();
 	}
 
-	/**
-	 * Normalizes a dimension stored with a mapping.
-	 *
-	 * Returns null when the mapping carries no usable dimension, which
-	 * falls back to the standard OG size.
-	 *
-	 * @param array  $mapping Template field mapping.
-	 * @param string $key     'width' or 'height'.
-	 * @return int|null Dimension or null when absent/invalid.
-	 */
 	private static function mapping_dimension( array $mapping, string $key ): ?int {
 		if ( ! isset( $mapping[ $key ] ) || ! is_numeric( $mapping[ $key ] ) ) {
 			return null;
@@ -271,23 +183,10 @@ class ImageGenerator {
 		return self::$method( $mapping );
 	}
 
-	/**
-	 * Default template data.
-	 * Only supports site-wide values like site_name and site_tagline.
-	 *
-	 * @param array $mapping Template field mapping.
-	 * @return array Resolved field values.
-	 */
 	private static function get_default_data( array $mapping ): array {
 		return self::resolve_archive_mapping( $mapping );
 	}
 
-	/**
-	 * Single post template data.
-	 *
-	 * @param array $mapping Template field mapping.
-	 * @return array Resolved field values.
-	 */
 	private static function get_post_data( array $mapping ): array {
 		$post = get_post();
 		if ( ! $post ) {
@@ -296,12 +195,6 @@ class ImageGenerator {
 		return self::resolve_mapping( $post, $mapping );
 	}
 
-	/**
-	 * Page template data.
-	 *
-	 * @param array $mapping Template field mapping.
-	 * @return array Resolved field values.
-	 */
 	private static function get_page_data( array $mapping ): array {
 		$post = get_post();
 		if ( ! $post ) {
@@ -310,32 +203,14 @@ class ImageGenerator {
 		return self::resolve_mapping( $post, $mapping );
 	}
 
-	/**
-	 * Homepage template data.
-	 *
-	 * @param array $mapping Template field mapping.
-	 * @return array Resolved field values.
-	 */
 	private static function get_home_data( array $mapping ): array {
 		return self::resolve_archive_mapping( $mapping );
 	}
 
-	/**
-	 * Blog listing page template data.
-	 *
-	 * @param array $mapping Template field mapping.
-	 * @return array Resolved field values.
-	 */
 	private static function get_blog_data( array $mapping ): array {
 		return self::resolve_archive_mapping( $mapping );
 	}
 
-	/**
-	 * Category archive template data.
-	 *
-	 * @param array $mapping Template field mapping.
-	 * @return array Resolved field values.
-	 */
 	private static function get_category_data( array $mapping ): array {
 		$term = get_queried_object();
 		if ( ! $term ) {
@@ -344,12 +219,6 @@ class ImageGenerator {
 		return self::resolve_mapping( $term, $mapping );
 	}
 
-	/**
-	 * Tag archive template data.
-	 *
-	 * @param array $mapping Template field mapping.
-	 * @return array Resolved field values.
-	 */
 	private static function get_tag_data( array $mapping ): array {
 		$term = get_queried_object();
 		if ( ! $term ) {
@@ -358,12 +227,6 @@ class ImageGenerator {
 		return self::resolve_mapping( $term, $mapping );
 	}
 
-	/**
-	 * Author archive template data.
-	 *
-	 * @param array $mapping Template field mapping.
-	 * @return array Resolved field values.
-	 */
 	private static function get_author_data( array $mapping ): array {
 		$term = get_queried_object();
 		if ( ! $term ) {
@@ -372,32 +235,14 @@ class ImageGenerator {
 		return self::resolve_mapping( $term, $mapping );
 	}
 
-	/**
-	 * Date archive template data.
-	 *
-	 * @param array $mapping Template field mapping.
-	 * @return array Resolved field values.
-	 */
 	private static function get_date_data( array $mapping ): array {
 		return self::resolve_archive_mapping( $mapping );
 	}
 
-	/**
-	 * Search results template data.
-	 *
-	 * @param array $mapping Template field mapping.
-	 * @return array Resolved field values.
-	 */
 	private static function get_search_data( array $mapping ): array {
 		return self::resolve_archive_mapping( $mapping );
 	}
 
-	/**
-	 * WooCommerce product template data.
-	 *
-	 * @param array $mapping Template field mapping.
-	 * @return array Resolved field values.
-	 */
 	private static function get_product_data( array $mapping ): array {
 		$post = get_post();
 		if ( ! $post ) {
@@ -406,13 +251,6 @@ class ImageGenerator {
 		return self::resolve_mapping( $post, $mapping );
 	}
 
-	/**
-	 * Resolve field values using a post or term object.
-	 *
-	 * @param WP_Post|WP_Term|WP_User|null $source_object  Post, term, or user object.
-	 * @param array                        $mapping  Template field mapping.
-	 * @return array Resolved field values keyed by attribute name.
-	 */
 	private static function resolve_mapping( $source_object, array $mapping ): array {
 		$params = array();
 		foreach ( $mapping['map'] ?? array() as $item ) {
@@ -426,13 +264,6 @@ class ImageGenerator {
 		return self::filter_params( $params );
 	}
 
-	/**
-	 * Resolve field values for archive pages (home, blog, date, search).
-	 * Archive pages don't have a specific object, only site-wide data.
-	 *
-	 * @param array $mapping Template field mapping.
-	 * @return array Resolved field values keyed by attribute name.
-	 */
 	private static function resolve_archive_mapping( array $mapping ): array {
 		$params = array();
 		foreach ( $mapping['map'] ?? array() as $item ) {
@@ -446,13 +277,6 @@ class ImageGenerator {
 		return self::filter_params( $params );
 	}
 
-	/**
-	 * Dispatch field resolution based on object type.
-	 *
-	 * @param WP_Post|WP_Term|WP_User|null $source_object Post, term, user, or null object.
-	 * @param string                       $source  Field source identifier.
-	 * @return mixed Resolved field value.
-	 */
 	private static function resolve_field_value( $source_object, string $source ) {
 		if ( $source_object instanceof WP_Post ) {
 			return self::resolve_post_field( $source_object, $source );
@@ -466,13 +290,6 @@ class ImageGenerator {
 		return '';
 	}
 
-	/**
-	 * Resolve field values for WordPress post objects.
-	 *
-	 * @param WP_Post $post   Post object.
-	 * @param string  $source  Field source identifier.
-	 * @return mixed Resolved field value.
-	 */
 	private static function resolve_post_field( WP_Post $post, string $source ) {
 		$value = '';
 		switch ( $source ) {
@@ -480,10 +297,6 @@ class ImageGenerator {
 				$value = get_the_title( $post );
 				break;
 			case 'excerpt':
-				// Resolved from the raw fields, never get_the_excerpt():
-				// without a manual excerpt that runs the full the_content
-				// filter chain (wp_trim_excerpt()), which would render the
-				// whole page inside <head> with page builders attached.
 				$value = has_excerpt( $post )
 					? wp_strip_all_tags( $post->post_excerpt )
 					: wp_trim_words( wp_strip_all_tags( $post->post_content ), 55 );
@@ -558,16 +371,6 @@ class ImageGenerator {
 		return $value;
 	}
 
-	/**
-	 * Get an ACF field value for a post.
-	 *
-	 * Source keys registered by Template::get_acf_sources() carry an `acf_`
-	 * prefix followed by the ACF field key (`field_…`).
-	 *
-	 * @param WP_Post $post   Post object.
-	 * @param string  $source Field source identifier.
-	 * @return string Formatted field value, empty string when unavailable.
-	 */
 	private static function acf_field_value( WP_Post $post, string $source ): string {
 		if ( 0 !== strpos( $source, 'acf_' ) || ! function_exists( 'get_field_object' ) ) {
 			return '';
@@ -582,18 +385,6 @@ class ImageGenerator {
 		return self::format_acf_value( (string) ( $field['type'] ?? '' ), $field['value'] ?? null );
 	}
 
-	/**
-	 * Format an ACF value for use as an image URL query param.
-	 *
-	 * Image, file, and gallery fields resolve to an attachment URL (galleries
-	 * use the first image); link fields resolve to their URL; multi-value
-	 * fields join their scalar members, post titles, and term names with
-	 * commas; everything else is cast to a tag-free string.
-	 *
-	 * @param string $type  ACF field type.
-	 * @param mixed  $value Formatted ACF value.
-	 * @return string Formatted value, empty string when there is nothing to render.
-	 */
 	private static function format_acf_value( string $type, $value ): string {
 		if ( null === $value || '' === $value || false === $value || array() === $value ) {
 			return '';
@@ -608,7 +399,6 @@ class ImageGenerator {
 		}
 
 		if ( 'image' === $type || 'file' === $type ) {
-			// 'Image Array' / 'File Array' return formats.
 			return self::acf_attachment_url( $value );
 		}
 
@@ -641,15 +431,6 @@ class ImageGenerator {
 		return implode( ', ', $parts );
 	}
 
-	/**
-	 * Resolve an ACF attachment reference to a URL.
-	 *
-	 * Accepts the three ACF return formats: attachment ID, URL string, or
-	 * attachment array with a `url` key.
-	 *
-	 * @param mixed $item Attachment ID, URL, or attachment array.
-	 * @return string Attachment URL or empty string.
-	 */
 	private static function acf_attachment_url( $item ): string {
 		if ( is_numeric( $item ) ) {
 			$url = wp_get_attachment_url( (int) $item );
@@ -664,13 +445,6 @@ class ImageGenerator {
 		return is_string( $item ) ? $item : '';
 	}
 
-	/**
-	 * Resolve field values for WordPress term objects.
-	 *
-	 * @param WP_Term $term   Term object.
-	 * @param string  $source  Field source identifier.
-	 * @return string Resolved field value.
-	 */
 	private static function resolve_term_field( WP_Term $term, string $source ): string {
 		$value = '';
 		switch ( $source ) {
@@ -688,13 +462,6 @@ class ImageGenerator {
 		return (string) $value;
 	}
 
-	/**
-	 * Resolve field values for WordPress user objects.
-	 *
-	 * @param WP_User $user   User object.
-	 * @param string  $source Field source identifier.
-	 * @return string Resolved field value.
-	 */
 	private static function resolve_user_field( WP_User $user, string $source ): string {
 		$value = '';
 		switch ( $source ) {
@@ -711,12 +478,6 @@ class ImageGenerator {
 		return (string) $value;
 	}
 
-	/**
-	 * Resolve field values for archive pages.
-	 *
-	 * @param string $source Field source identifier.
-	 * @return string Resolved field value.
-	 */
 	private static function resolve_archive_field( string $source ): string {
 		$value = '';
 		switch ( $source ) {
@@ -730,12 +491,6 @@ class ImageGenerator {
 		return (string) $value;
 	}
 
-	/**
-	 * Gets the product of a post, memoized per request.
-	 *
-	 * @param int $post_id Post id.
-	 * @return \WC_Product|false Product, or false when unavailable.
-	 */
 	protected static function product( int $post_id ) {
 		if ( ! array_key_exists( $post_id, self::$product_memo ) ) {
 			self::$product_memo[ $post_id ] = function_exists( 'wc_get_product' )
@@ -746,13 +501,6 @@ class ImageGenerator {
 		return self::$product_memo[ $post_id ];
 	}
 
-	/**
-	 * Get WooCommerce product field value.
-	 *
-	 * @param WP_Post $post   Post object.
-	 * @param string  $field  Field identifier.
-	 * @return string Field value.
-	 */
 	private static function product_value( WP_Post $post, string $field ): string {
 		$product = self::product( $post->ID );
 		if ( ! $product ) {
@@ -866,31 +614,10 @@ class ImageGenerator {
 		);
 	}
 
-	/**
-	 * Build the render service query string from resolved field values.
-	 *
-	 * WordPress can store field values with HTML entities (imported posts
-	 * often carry "&#8211;" instead of an en dash). The entities are
-	 * decoded before URL-encoding, otherwise the canvas renders the entity
-	 * strings as literal text.
-	 *
-	 * @param array $query Resolved field values keyed by attribute name.
-	 * @return string URL-encoded query string.
-	 */
 	private static function build_query( array $query ): string {
 		return http_build_query( self::decode_entities( $query ) );
 	}
 
-	/**
-	 * Decode HTML entities in a resolved field value.
-	 *
-	 * Decodes a single pass per value, so double-encoded entities stay
-	 * intact; strings without entities are returned unchanged. Arrays
-	 * (multi-value sources) are decoded recursively.
-	 *
-	 * @param string|array $value Resolved field value.
-	 * @return string|array Decoded value.
-	 */
 	private static function decode_entities( $value ) {
 		if ( is_array( $value ) ) {
 			return array_map( array( self::class, 'decode_entities' ), $value );

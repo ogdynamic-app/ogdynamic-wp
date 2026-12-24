@@ -51,8 +51,6 @@ if ( ! file_exists( $ogdynamic_autoload ) ) {
 
 require_once $ogdynamic_autoload;
 
-// Seed the usage mask from DB truth on activation so it exists (and gates)
-// from request #1; later refreshes happen admin-side (FeatureFlags).
 register_activation_hook(
 	__FILE__,
 	static function () {

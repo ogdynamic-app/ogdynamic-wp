@@ -12,18 +12,7 @@ use OGDynamic\RestController;
 use WP_REST_Response;
 use WP_REST_Server;
 
-/**
- * Class ConnectionController
- *
- * REST API controller for managing OAuth connections.
- */
 class ConnectionController {
-
-	/**
-	 * Initializes REST API routes.
-	 *
-	 * @return void
-	 */
 	public static function init(): void {
 		register_rest_route(
 			RestController::NAMESPACE,
@@ -53,24 +42,10 @@ class ConnectionController {
 		);
 	}
 
-	/**
-	 * Checks if user can manage connections.
-	 *
-	 * @return bool True if user has permission, false otherwise.
-	 */
 	public static function can_manage(): bool {
 		return current_user_can( 'manage_options' );
 	}
 
-	/**
-	 * Gets connection status.
-	 *
-	 * The current access token is included so the admin app can recover a
-	 * stale token after a 401; get_access_token() transparently refreshes
-	 * it server-side before responding.
-	 *
-	 * @return WP_REST_Response REST response with connection status.
-	 */
 	public static function get(): WP_REST_Response {
 		$token = OAuth::get_access_token();
 
@@ -84,11 +59,6 @@ class ConnectionController {
 		);
 	}
 
-	/**
-	 * Starts OAuth flow.
-	 *
-	 * @return mixed REST response or error.
-	 */
 	public static function start_oauth(): \WP_REST_Response {
 		return rest_ensure_response(
 			array(
@@ -97,11 +67,6 @@ class ConnectionController {
 		);
 	}
 
-	/**
-	 * Deletes connection.
-	 *
-	 * @return WP_REST_Response REST response with empty data.
-	 */
 	public static function delete(): WP_REST_Response {
 		OAuth::delete();
 
@@ -114,11 +79,6 @@ class ConnectionController {
 		);
 	}
 
-	/**
-	 * Handles OAuth callback.
-	 *
-	 * @return void
-	 */
 	public static function handle_oauth_callback(): void {
 		if ( ! self::can_manage() ) {
 			wp_die( esc_html__( 'You do not have permission to connect ogdynamic.', 'ogdynamic' ) );

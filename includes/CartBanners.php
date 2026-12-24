@@ -11,73 +11,22 @@ use OGDynamic\Integrations\CartBannerSources;
 use OGDynamic\Integrations\IntegrationManager;
 use OGDynamic\Integrations\SendContext;
 
-/**
- * Class CartBanners
- *
- * Personalized banner images for abandoned-cart (and other marketing)
- * emails. A banner pairs a canvas with a field mapping; integrations
- * (FunnelKit first) expose each banner as a merge tag that resolves the
- * mapping against per-recipient data at send time and outputs an
- * email-safe <img> pointing at the CDN render URL.
- */
 class CartBanners {
-
-	/**
-	 * Option key prefix for per-banner options: `ogdy_cart_banner_{id}`.
-	 *
-	 * One option per banner (the Template::option_name() pattern) instead
-	 * of one blob: saves touch only their own row — no read-modify-write
-	 * of every banner — and merge-tag registration still lists them with
-	 * a single prefix query.
-	 */
 	public const OPTION_PREFIX = 'cart_banner_';
 
-	/**
-	 * Per-request banner cache (null = not loaded yet).
-	 *
-	 * @var array|null
-	 */
 	private static ?array $cache = null;
 
-	/**
-	 * Default rendered width of the banner image in emails.
-	 */
 	public const DEFAULT_DISPLAY_WIDTH = 600;
 
-	/**
-	 * Banner link modes.
-	 */
 	public const LINK_RECOVERY = 'recovery';
 	public const LINK_NONE     = 'none';
 
-	/**
-	 * Merge-tag param keys reserved for tag attributes (never field values).
-	 *
-	 * @var string[]
-	 */
 	public const RESERVED_ATTRS = array( 'id', 'width', 'alt', 'link', 'fallback', 'prefix', 'suffix', 'class' );
 
-	/**
-	 * Registers the universal banner shortcode.
-	 *
-	 * @return void
-	 */
 	public static function register_shortcode(): void {
 		add_shortcode( 'ogdynamic_cart_banner', array( self::class, 'render_shortcode' ) );
 	}
 
-	/**
-	 * Renders the [ogdynamic_cart_banner] shortcode.
-	 *
-	 * Works anywhere WordPress shortcodes are processed. Without email
-	 * context only custom mapping values and shortcode attributes resolve;
-	 * dynamic sources need the integrations' send-time data.
-	 *
-	 * @param array|string $atts Shortcode attributes. Every attribute other
-	 *                           than the reserved ones overrides the matching
-	 *                           canvas field, e.g. [ogdynamic_cart_banner id="…" name="Sarah"].
-	 * @return string Banner image HTML, or an empty string for an unknown banner.
-	 */
 	public static function render_shortcode( $atts ): string {
 		$atts = is_array( $atts ) ? $atts : array();
 
@@ -97,7 +46,6 @@ class CartBanners {
 
 		$link = isset( $atts['link'] ) ? (string) $atts['link'] : '';
 		if ( '' === $link ) {
-			// Fall back to the banner's saved link setting, like the merge tags do.
 			$link = (string) ( $banner['link'] ?? self::LINK_RECOVERY );
 		}
 		$args = array(
@@ -110,15 +58,6 @@ class CartBanners {
 		return self::image_markup( $banner, $params, $args );
 	}
 
-	/**
-	 * Gets every banner (flag-guarded).
-	 *
-	 * Flag-guarded (FeatureFlags::CART_BANNERS): when the usage mask says
-	 * no banners exist, the scan is skipped entirely — banner-less sites
-	 * pay nothing, including FunnelKit's per-send read.
-	 *
-	 * @return array Banners keyed by id.
-	 */
 	public static function get_all(): array {
 		if ( ! FeatureFlags::enabled( FeatureFlags::CART_BANNERS ) ) {
 			return array();
@@ -131,19 +70,6 @@ class CartBanners {
 		return self::$cache;
 	}
 
-	/**
-	 * Loads every banner row straight from the options table.
-	 *
-	 * One prefix query (the Template::get_activated_post_types() pattern).
-	 * Unguarded AND unmemoized by design: FeatureFlags::refresh_all()
-	 * reads through this to recompute the very bit the guard in get_all()
-	 * checks and must see current rows — a guarded read could never heal
-	 * a stale "unused" bit, and a memoized one could miss rows that
-	 * appeared or vanished earlier in the request. get_all() carries the
-	 * per-request memo (merge-tag registration reads it on every send).
-	 *
-	 * @return array Banners keyed by id.
-	 */
 	public static function scan_all(): array {
 		global $wpdb;
 
@@ -171,12 +97,6 @@ class CartBanners {
 		return $banners;
 	}
 
-	/**
-	 * Gets one banner by id.
-	 *
-	 * @param string $id Banner id.
-	 * @return array|null Banner payload or null when unknown.
-	 */
 	public static function get( string $id ): ?array {
 		$id = strtolower( $id );
 
@@ -189,16 +109,6 @@ class CartBanners {
 		return is_array( $banner ) ? $banner : null;
 	}
 
-	/**
-	 * Creates a banner (id assigned) or updates an existing one.
-	 *
-	 * A banner's CartBounty assignment (`cartbounty` => {email, placement})
-	 * claims one automation email — saving an assignment clears it from
-	 * any other banner, so every email renders at most one banner.
-	 *
-	 * @param array $banner Sanitized banner payload.
-	 * @return array Saved banner.
-	 */
 	public static function save( array $banner ): array {
 		$exists = ! empty( $banner['id'] ) && null !== self::get( (string) $banner['id'] );
 
@@ -216,19 +126,11 @@ class CartBanners {
 
 		self::$cache = null;
 
-		// A save may both create the first banner and change a CartBounty
-		// assignment, so every affected bit is recomputed from truth.
 		FeatureFlags::refresh_all();
 
 		return $banner;
 	}
 
-	/**
-	 * Clears the same CartBounty email assignment from other banners.
-	 *
-	 * @param array $banner Banner payload being saved.
-	 * @return void
-	 */
 	protected static function claim_cartbounty_email( array $banner ): void {
 		$assignment = $banner['cartbounty'] ?? null;
 
@@ -269,12 +171,6 @@ class CartBanners {
 		}
 	}
 
-	/**
-	 * Deletes a banner.
-	 *
-	 * @param string $id Banner id.
-	 * @return bool True when a banner was removed.
-	 */
 	public static function delete( string $id ): bool {
 		if ( null === self::get( $id ) ) {
 			return false;
@@ -289,11 +185,6 @@ class CartBanners {
 		return true;
 	}
 
-	/**
-	 * Generates a new, unused banner id (12 lowercase hex chars).
-	 *
-	 * @return string Banner id.
-	 */
 	public static function new_id(): string {
 		do {
 			// phpcs:ignore WordPress.WP.AlternativeFunctions.rand_seeded_random_bytes -- random_bytes is CSPRNG, not seedable mt_rand.
@@ -303,19 +194,6 @@ class CartBanners {
 		return $id;
 	}
 
-	/**
-	 * Resolves a banner's mapping into canvas params.
-	 *
-	 * Dynamic sources resolve through one batched IntegrationManager
-	 * dispatch (a single send-context build for the whole mapping, empty
-	 * outside an email send); custom values pass through as-is. Callers
-	 * mid-render pass their already-built context so params and the
-	 * recovery link together cost one context build, not two.
-	 *
-	 * @param array            $banner  Banner payload.
-	 * @param SendContext|null $context Already-built send context, or null to build one.
-	 * @return array Param values keyed by canvas field.
-	 */
 	public static function resolve_params( array $banner, ?SendContext $context = null ): array {
 		$map  = (array) ( $banner['map'] ?? array() );
 		$keys = array();
@@ -354,16 +232,6 @@ class CartBanners {
 		return $params;
 	}
 
-	/**
-	 * Applies merge-tag/shortcode attribute overrides onto resolved params.
-	 *
-	 * Any attribute named like a canvas field (and not reserved) wins over
-	 * the mapped value, e.g. {{ogd_cart_banner_abc coupon="SAVE10"}}.
-	 *
-	 * @param array $params Resolved params.
-	 * @param array $atts   Raw attributes.
-	 * @return array Overridden params.
-	 */
 	public static function apply_attr_overrides( array $params, array $atts ): array {
 		foreach ( $atts as $att_key => $att_value ) {
 			if ( is_int( $att_key ) || ! is_string( $att_value ) ) {
@@ -386,21 +254,9 @@ class CartBanners {
 		return $params;
 	}
 
-	/**
-	 * Builds the CDN render URL for a banner.
-	 *
-	 * The `ogdynamic_email_banner_params` filter lets other plugins adjust
-	 * the canvas params before the URL is built (e.g. append UTM tags);
-	 * everything it returns passes the same sanitization as core values.
-	 *
-	 * @param array $banner Banner payload.
-	 * @param array $params Resolved param values keyed by canvas field.
-	 * @return string Render URL.
-	 */
 	public static function banner_url( array $banner, array $params ): string {
 		$filtered = apply_filters( 'ogdynamic_email_banner_params', $params, $banner );
 
-		// A broken filter keeps the core params rather than clearing them.
 		if ( is_array( $filtered ) ) {
 			$params = $filtered;
 		}
@@ -416,17 +272,6 @@ class CartBanners {
 		return $url;
 	}
 
-	/**
-	 * Builds the email-safe banner image markup.
-	 *
-	 * The markup is intentionally minimal: email clients strip most CSS,
-	 * so inline styles only cover what Gmail/Outlook allow on <img>.
-	 *
-	 * @param array $banner Banner payload.
-	 * @param array $params Resolved param values keyed by canvas field.
-	 * @param array $args   Optional 'alt', 'link' (URL, 'recovery' marker, or 'none'), 'width', 'recovery_url' (recovery URL from the caller's already-built send context, so a mid-render caller never pays a second context build), 'margin_top'/'margin_bottom' (px spacing above/below the image, clamped 0-200; both zero keeps the compact centered margin), and 'border_radius' (px, 0-40; omit to use the banner's saved corner style, pass 0 for sharp) overrides.
-	 * @return string The image (or linked image) HTML.
-	 */
 	public static function image_markup( array $banner, array $params, array $args = array() ): string {
 		$url = self::banner_url( $banner, $params );
 
@@ -443,23 +288,13 @@ class CartBanners {
 			$alt = (string) ( $banner['name'] ?? __( 'Banner', 'ogdynamic' ) );
 		}
 
-		// Email spacing: per-render margins, zero keeping the compact
-		// centered default.
 		$margin_top    = max( 0, min( 200, (int) ( $args['margin_top'] ?? 0 ) ) );
 		$margin_bottom = max( 0, min( 200, (int) ( $args['margin_bottom'] ?? 0 ) ) );
 
-		// Corner rounding is a style of the banner itself (like width), so
-		// the saved setting applies in every render; an explicit args
-		// override wins, with 0 meaning sharp. 0 radius keeps the markup
-		// free of a border-radius declaration — Outlook ignores it anyway
-		// (renders sharp), everything else rounds.
 		$border_radius = array_key_exists( 'border_radius', $args )
 			? max( 0, min( 40, (int) $args['border_radius'] ) )
 			: max( 0, min( 40, (int) ( $banner['border_radius'] ?? 0 ) ) );
 
-		// Declarative style: keys are the CSS property names as emitted, and
-		// null drops the property — new styles are one entry, never name or
-		// format surgery.
 		$styles = array(
 			'width'           => '100%',
 			'max-width'       => $width . 'px',
@@ -486,15 +321,10 @@ class CartBanners {
 		$link = trim( (string) ( $args['link'] ?? '' ) );
 
 		if ( self::LINK_RECOVERY === $link ) {
-			// A caller mid-render passes the recovery URL from its
-			// already-built send context; only callers without one pay
-			// a context build here.
 			$link = isset( $args['recovery_url'] ) && is_string( $args['recovery_url'] )
 				? trim( $args['recovery_url'] )
 				: self::recovery_url();
 		} elseif ( self::LINK_NONE === $link || ( '' !== $link && ! wp_http_validate_url( $link ) ) ) {
-			// 'none' means unlinked; anything else that is not a valid URL
-			// is dropped rather than emitted as a broken href.
 			$link = '';
 		}
 
@@ -506,39 +336,15 @@ class CartBanners {
 			);
 		}
 
-		/**
-		 * Lets other plugins adjust the final banner markup (e.g. wrap it
-		 * in tracking or fallback markup for dark-mode email clients).
-		 *
-		 * @param string $img    Final image (or linked image) HTML.
-		 * @param array  $banner Banner payload.
-		 * @param array  $params Resolved param values keyed by canvas field.
-		 * @param array  $args   Render args (alt, link, width).
-		 */
 		$filtered = apply_filters( 'ogdynamic_email_banner_markup', $img, $banner, $params, $args );
 
 		return is_string( $filtered ) ? $filtered : $img;
 	}
 
-	/**
-	 * Resolves the cart recovery URL from the integration being sent.
-	 *
-	 * @return string Recovery URL or an empty string.
-	 */
 	public static function recovery_url(): string {
 		return IntegrationManager::recovery_url();
 	}
 
-	/**
-	 * Drops empty and non-scalar values and sorts keys so identical inputs
-	 * give identical URLs.
-	 *
-	 * Non-strings are cast, not passed through: extension filters can
-	 * return anything, but canvas render URLs are flat strings only.
-	 *
-	 * @param array $params Resolved params.
-	 * @return array Filtered params.
-	 */
 	protected static function filter_params( array $params ): array {
 		$filtered = array();
 
@@ -571,15 +377,6 @@ class CartBanners {
 		return $filtered;
 	}
 
-	/**
-	 * Serializes a style map into a style attribute value.
-	 *
-	 * Keys are the CSS property names as emitted; null/empty values drop
-	 * the property.
-	 *
-	 * @param array<string, string|null> $styles CSS property map.
-	 * @return string Style value, e.g. "width: 100%; border-radius: 14px".
-	 */
 	protected static function style_attribute( array $styles ): string {
 		$parts = array();
 
@@ -594,16 +391,6 @@ class CartBanners {
 		return implode( '; ', $parts );
 	}
 
-	/**
-	 * Decode HTML entities in a resolved field value.
-	 *
-	 * Mirrors ImageGenerator::decode_entities(): one pass per value so
-	 * double-encoded entities stay intact; values without entities are
-	 * returned unchanged.
-	 *
-	 * @param string|array $value Resolved field value.
-	 * @return string|array Decoded value.
-	 */
 	protected static function decode_entities( $value ) {
 		if ( is_array( $value ) ) {
 			return array_map( array( self::class, 'decode_entities' ), $value );

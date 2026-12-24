@@ -12,7 +12,6 @@ use OGDynamic\FeatureFlags;
 use OGDynamic\Integrations\Wcap\Sources;
 
 class WcapIntegration implements Integration {
-
 	public const PLACEMENTS = array(
 		'above' => 'Above the cart contents',
 		'below' => 'Below the cart contents',

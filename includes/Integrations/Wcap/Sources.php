@@ -10,7 +10,6 @@ namespace OGDynamic\Integrations\Wcap;
 use OGDynamic\Integrations\SendContext;
 
 class Sources {
-
 	protected static ?object $cart = null;
 
 	protected static array $items = array();

@@ -13,10 +13,6 @@ use OGDynamic\Controllers\CartBannersController;
 use OGDynamic\Controllers\TemplatesController;
 
 class RestController {
-
-	/**
-	 * REST namespace shared by every controller route.
-	 */
 	public const NAMESPACE = 'ogdynamic/v1';
 
 	public static function init(): void {

@@ -15,66 +15,23 @@ use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
 
-/**
- * Class BlockController
- *
- * Serves the canvas image block: proxies the ogdynamic canvas API with the
- * stored OAuth token (so editors never see it) and saves generated images
- * into the media library.
- */
 class BlockController {
-
-	/**
-	 * Attachment meta key holding the canvas + params hash used to reuse uploads.
-	 *
-	 * @var string
-	 */
 	public const META_HASH = '_ogdynamic_hash';
 
-	/**
-	 * Attachment meta key holding the canvas id.
-	 *
-	 * @var string
-	 */
 	public const META_CANVAS_ID = '_ogdynamic_canvas_id';
 
-	/**
-	 * Attachment meta key holding the JSON encoded dynamic params.
-	 *
-	 * @var string
-	 */
 	public const META_PARAMS = '_ogdynamic_params';
 
-	/**
-	 * Attachment meta key holding the CDN URL the image was generated from.
-	 *
-	 * @var string
-	 */
 	public const META_SOURCE_URL = '_ogdynamic_source_url';
 
-	/**
-	 * Image mime types accepted from the render service, mapped to extensions.
-	 *
-	 * @var array
-	 */
 	private const ALLOWED_MIMES = array(
 		'image/png'  => 'png',
 		'image/jpeg' => 'jpg',
 		'image/webp' => 'webp',
 	);
 
-	/**
-	 * Image formats the render service accepts for the block.
-	 *
-	 * @var array
-	 */
 	private const FORMATS = array( 'png', 'webp', 'jpeg' );
 
-	/**
-	 * Initializes REST API routes.
-	 *
-	 * @return void
-	 */
 	public static function init(): void {
 		register_rest_route(
 			RestController::NAMESPACE,
@@ -152,34 +109,14 @@ class BlockController {
 		);
 	}
 
-	/**
-	 * Checks if the user can use the block in the editor.
-	 *
-	 * @return bool True if user has permission, false otherwise.
-	 */
 	public static function can_edit(): bool {
 		return current_user_can( 'edit_posts' );
 	}
 
-	/**
-	 * Checks if the user can save generated images into the media library.
-	 *
-	 * @return bool True if user has permission, false otherwise.
-	 */
 	public static function can_generate(): bool {
 		return current_user_can( 'edit_posts' ) && current_user_can( 'upload_files' );
 	}
 
-	/**
-	 * Lists the public canvases of the connected account.
-	 *
-	 * The cloud API returns a Laravel cursor pagination response; the cursor
-	 * request param is forwarded and `next_cursor` passed through so callers
-	 * can page until it is null.
-	 *
-	 * @param WP_REST_Request $request The REST request object.
-	 * @return WP_REST_Response|WP_Error REST response with canvas summaries.
-	 */
 	public static function get_canvases( WP_REST_Request $request ) {
 		$cursor = (string) $request->get_param( 'cursor' );
 
@@ -205,24 +142,12 @@ class BlockController {
 		);
 	}
 
-	/**
-	 * Extracts the next page cursor from a Laravel cursor pagination payload.
-	 *
-	 * @param array $payload Decoded cloud API response.
-	 * @return string|null Cursor for the next page, null when exhausted.
-	 */
 	private static function next_cursor( array $payload ): ?string {
 		$cursor = $payload['next_cursor'] ?? ( $payload['meta']['next_cursor'] ?? null );
 
 		return is_string( $cursor ) && '' !== $cursor ? $cursor : null;
 	}
 
-	/**
-	 * Gets one canvas including its overridable fields.
-	 *
-	 * @param WP_REST_Request $request The REST request object.
-	 * @return WP_REST_Response|WP_Error REST response with the canvas.
-	 */
 	public static function get_canvas( WP_REST_Request $request ) {
 		$canvas = self::fetch_canvas( (string) $request->get_param( 'id' ) );
 
@@ -233,15 +158,6 @@ class BlockController {
 		return rest_ensure_response( array( 'data' => $canvas ) );
 	}
 
-	/**
-	 * Downloads the rendered canvas image into the media library.
-	 *
-	 * An upload for the same canvas and params is reused instead of
-	 * downloading the image again.
-	 *
-	 * @param WP_REST_Request $request The REST request object.
-	 * @return WP_REST_Response|WP_Error REST response with the attachment.
-	 */
 	public static function generate( WP_REST_Request $request ) {
 		$canvas_id = (string) $request->get_param( 'canvas_id' );
 		$params    = $request->get_param( 'params' );
@@ -270,8 +186,6 @@ class BlockController {
 
 		$query = http_build_query( $params );
 
-		// PNG is the render service default; the format is only requested (and
-		// hashed) when it differs so default-format uploads stay reusable.
 		if ( 'png' !== $format ) {
 			$query .= ( '' === $query ? '' : '&' ) . 'config[format]=' . rawurlencode( $format );
 		}
@@ -303,22 +217,10 @@ class BlockController {
 		return rest_ensure_response( array( 'data' => self::attachment_payload( $attachment, $canvas, false ) ) );
 	}
 
-	/**
-	 * Validates the render format.
-	 *
-	 * @param mixed $value The format to validate.
-	 * @return bool True if valid, false otherwise.
-	 */
 	public static function validate_format( $value ): bool {
 		return is_string( $value ) && in_array( $value, self::FORMATS, true );
 	}
 
-	/**
-	 * Validates the dynamic params structure.
-	 *
-	 * @param mixed $value The params to validate.
-	 * @return bool True if valid, false otherwise.
-	 */
 	public static function validate_params( $value ): bool {
 		if ( ! is_array( $value ) ) {
 			return false;
@@ -333,16 +235,6 @@ class BlockController {
 		return true;
 	}
 
-	/**
-	 * Sanitizes the dynamic params into a flat, sorted string map.
-	 *
-	 * Canvas render URLs only accept flat string params; empty values are
-	 * dropped so canvas defaults apply, and keys are sorted so equal
-	 * input always produces the same URL and hash.
-	 *
-	 * @param mixed $value The params to sanitize.
-	 * @return array Sanitized params.
-	 */
 	public static function sanitize_params( $value ): array {
 		if ( ! is_array( $value ) ) {
 			return array();
@@ -369,12 +261,6 @@ class BlockController {
 		return $clean;
 	}
 
-	/**
-	 * Fetches and normalizes a single canvas.
-	 *
-	 * @param string $canvas_id The canvas id.
-	 * @return array|WP_Error Normalized canvas or error.
-	 */
 	private static function fetch_canvas( string $canvas_id ) {
 		$payload = self::api_get( 'v1/canvases/' . rawurlencode( $canvas_id ) );
 
@@ -403,8 +289,6 @@ class BlockController {
 			);
 		}
 
-		// Normalize the fields the controller relies on so missing API keys
-		// never surface as undefined-index warnings downstream.
 		return array_merge(
 			$canvas,
 			array(
@@ -418,15 +302,6 @@ class BlockController {
 		);
 	}
 
-	/**
-	 * Performs an authenticated GET against the ogdynamic API.
-	 *
-	 * A 401 is retried once after dropping the cached access token so the
-	 * refresh token can mint a new one.
-	 *
-	 * @param string $path API path relative to the API root.
-	 * @return array|WP_Error Decoded JSON body or error.
-	 */
 	private static function api_get( string $path ) {
 		$url = untrailingslashit( OGDYNAMIC_API ) . '/' . ltrim( $path, '/' );
 
@@ -479,18 +354,6 @@ class BlockController {
 		return $body;
 	}
 
-	/**
-	 * Finds an existing upload for a canvas + params hash.
-	 *
-	 * Resolved through the attachment's deterministic slug (post_name,
-	 * indexed on wp_posts) — a wp_postmeta.meta_value scan would have no
-	 * usable index and degrade as generated images pile up. The stored
-	 * meta hash stays the authority: a slug whose meta was stripped must
-	 * re-upload, not reuse.
-	 *
-	 * @param string $hash The canvas + params hash.
-	 * @return int Attachment id or 0 when none exists.
-	 */
 	private static function find_attachment( string $hash ): int {
 		$ids = get_posts(
 			array(
@@ -516,28 +379,10 @@ class BlockController {
 		return $attachment_id;
 	}
 
-	/**
-	 * Deterministic attachment slug for a canvas + params hash.
-	 *
-	 * Set on upload and queried for reuse; md5 output is 32 hex chars, so
-	 * the slug always fits and never collides between different renders.
-	 *
-	 * @param string $hash The canvas + params hash.
-	 * @return string Attachment slug.
-	 */
 	private static function attachment_slug( string $hash ): string {
 		return 'ogd-' . $hash;
 	}
 
-	/**
-	 * Downloads an image and adds it to the media library.
-	 *
-	 * @param string $source_url The CDN render URL.
-	 * @param array  $canvas     Normalized canvas.
-	 * @param string $hash       The canvas + params hash.
-	 * @param int    $post_id    Post to attach the image to (0 for none).
-	 * @return int|WP_Error Attachment id or error.
-	 */
 	private static function sideload( string $source_url, array $canvas, string $hash, int $post_id ) {
 		require_once ABSPATH . 'wp-admin/includes/file.php';
 		require_once ABSPATH . 'wp-admin/includes/media.php';
@@ -568,11 +413,6 @@ class BlockController {
 			$post_id,
 			$title,
 			array(
-				// Deterministic slug: find_attachment() resolves reuse
-				// through the indexed post_name instead of a postmeta
-				// meta_value scan. wp_unique_post_slug() may suffix it on
-				// a collision — the lookup then misses and the image
-				// re-uploads, same as a first generate.
 				'post_name' => self::attachment_slug( $hash ),
 			)
 		);
@@ -586,16 +426,6 @@ class BlockController {
 		return (int) $attachment;
 	}
 
-	/**
-	 * Stores the alt text on an attachment.
-	 *
-	 * The block keeps its own alt attribute, so the attachment meta is
-	 * synced on every generate; an empty value removes a stored alt.
-	 *
-	 * @param int    $attachment_id The attachment id.
-	 * @param string $alt           Alt text, empty to clear.
-	 * @return void
-	 */
 	private static function sync_alt( int $attachment_id, string $alt ): void {
 		$alt = sanitize_text_field( $alt );
 
@@ -608,14 +438,6 @@ class BlockController {
 		update_post_meta( $attachment_id, '_wp_attachment_image_alt', $alt );
 	}
 
-	/**
-	 * Builds the response data for a media library attachment.
-	 *
-	 * @param int   $attachment_id The attachment id.
-	 * @param array $canvas        Normalized canvas.
-	 * @param bool  $reused        Whether an existing upload was reused.
-	 * @return array Attachment data.
-	 */
 	private static function attachment_payload( int $attachment_id, array $canvas, bool $reused ): array {
 		$meta = wp_get_attachment_metadata( $attachment_id );
 
