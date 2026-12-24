@@ -147,7 +147,7 @@ class Admin {
 			return;
 		}
 
-		echo '<div class="wrap ogdynamic-wrap"><div id="ogdynamic-admin-app">';
+		echo '<div class="ogdynamic-wrap" style="margin-top: -14px"><div id="ogdynamic-admin-app">';
 		echo '<h1>' . esc_html__( 'ogdynamic', 'ogdynamic' ) . '</h1>';
 		echo '<p>' . esc_html__( 'Loading ogdynamic admin…', 'ogdynamic' ) . '</p>';
 		echo '</div></div>';
