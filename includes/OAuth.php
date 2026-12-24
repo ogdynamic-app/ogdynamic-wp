@@ -7,25 +7,9 @@
 
 namespace OGDynamic;
 
-/**
- * Class OAuth
- *
- * Handles OAuth 2.0 flow with PKCE for ogdynamic API authentication.
- */
 class OAuth {
-
-	/**
-	 * OAuth scope for API access.
-	 *
-	 * @var string
-	 */
 	private const SCOPE = 'user:read canvases:read';
 
-	/**
-	 * Token option keys to delete on disconnect.
-	 *
-	 * @var array
-	 */
 	private const TOKEN_OPTIONS = array(
 		'api_key',
 		'oauth_access_token',
@@ -33,18 +17,8 @@ class OAuth {
 		'oauth_expires_at',
 	);
 
-	/**
-	 * Transient key for access token.
-	 *
-	 * @var string
-	 */
 	private const TRANSIENT_ACCESS_TOKEN = 'access_token';
 
-	/**
-	 * Default arguments for token endpoint requests.
-	 *
-	 * @var array
-	 */
 	private const TOKEN_ENDPOINT_ARGS = array(
 		'timeout' => 12,
 		'headers' => array(
@@ -52,11 +26,6 @@ class OAuth {
 		),
 	);
 
-	/**
-	 * Starts the OAuth flow.
-	 *
-	 * @return array{authorize_url: string} Returns array with authorize_url.
-	 */
 	public static function start(): array {
 		$wpnonce       = self::random_url_token( 16 );
 		$code_verifier = self::random_url_token( 64 );
@@ -68,11 +37,6 @@ class OAuth {
 		);
 	}
 
-	/**
-	 * Gets a valid access token.
-	 *
-	 * @return string Returns access token string or empty string on error.
-	 */
 	public static function get_access_token(): string {
 		$token = Settings::get_transient( self::TRANSIENT_ACCESS_TOKEN, '' );
 
@@ -97,11 +61,6 @@ class OAuth {
 		return $result['access_token'];
 	}
 
-	/**
-	 * Handles the OAuth callback.
-	 *
-	 * @return void
-	 */
 	public static function handle_callback(): void {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$error = isset( $_GET['error'] ) ? sanitize_text_field( wp_unslash( $_GET['error'] ) ) : '';
@@ -139,11 +98,6 @@ class OAuth {
 		exit;
 	}
 
-	/**
-	 * Deletes the connection.
-	 *
-	 * @return void
-	 */
 	public static function delete(): void {
 		foreach ( self::TOKEN_OPTIONS as $key ) {
 			Settings::delete( $key );
@@ -151,14 +105,6 @@ class OAuth {
 		Settings::delete_transient( self::TRANSIENT_ACCESS_TOKEN );
 	}
 
-
-	/**
-	 * Exchanges authorization code for access token.
-	 *
-	 * @param string $code          The authorization code.
-	 * @param string $code_verifier The PKCE code verifier.
-	 * @return array|\WP_Error Returns response body or \WP_Error on failure.
-	 */
 	protected static function exchange_code_for_token( string $code, string $code_verifier ) {
 		$body = array(
 			'grant_type'    => 'authorization_code',
@@ -192,12 +138,6 @@ class OAuth {
 		return $response_body;
 	}
 
-	/**
-	 * Refreshes access token using refresh token.
-	 *
-	 * @param string $refresh_token The refresh token.
-	 * @return array|\WP_Error Returns response body or \WP_Error on failure.
-	 */
 	protected static function refresh_access_token( string $refresh_token ) {
 		$body = array(
 			'grant_type'    => 'refresh_token',
@@ -229,12 +169,6 @@ class OAuth {
 		return $response_body;
 	}
 
-	/**
-	 * Stores token response in transient and settings.
-	 *
-	 * @param array $token Token response from OAuth endpoint.
-	 * @return void
-	 */
 	protected static function store_token_response( array $token ): void {
 		$expires_in    = isset( $token['expires_in'] ) ? absint( $token['expires_in'] ) : 0;
 		$refresh_token = isset( $token['refresh_token'] ) ? sanitize_text_field( (string) $token['refresh_token'] ) : '';
@@ -249,14 +183,6 @@ class OAuth {
 		Settings::delete( 'api_key' );
 	}
 
-	/**
-	 * Generates the OAuth authorize URL.
-	 *
-	 * @param string $client_id     The OAuth client ID.
-	 * @param string $wpnonce       The WordPress OAuth callback nonce.
-	 * @param string $code_verifier The PKCE code verifier.
-	 * @return string The authorize URL.
-	 */
 	protected static function authorize_url( string $client_id, string $wpnonce, string $code_verifier ): string {
 		return add_query_arg(
 			array(
@@ -272,80 +198,35 @@ class OAuth {
 		);
 	}
 
-	/**
-	 * Generates code challenge for PKCE flow.
-	 *
-	 * @param string $code_verifier The PKCE code verifier.
-	 * @return string The code challenge.
-	 */
 	protected static function code_challenge( string $code_verifier ): string {
 		return self::base64_url_encode( hash( 'sha256', $code_verifier, true ) );
 	}
 
-	/**
-	 * Generates a random URL-safe token.
-	 *
-	 * @param int $bytes Number of random bytes to generate.
-	 * @return string The base64 URL-encoded token.
-	 */
 	protected static function random_url_token( int $bytes ): string {
 		return self::base64_url_encode( random_bytes( $bytes ) );
 	}
 
-	/**
-	 * Encodes string for URL-safe OAuth tokens (PKCE flow).
-	 *
-	 * @param string $value The value to encode.
-	 * @return string The base64 URL-encoded string.
-	 */
 	protected static function base64_url_encode( string $value ): string {
 		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
 		return rtrim( strtr( base64_encode( $value ), '+/', '-_' ), '=' );
 	}
 
-	/**
-	 * Gets the transient key for a PKCE verifier.
-	 *
-	 * @param string $wpnonce The WordPress OAuth callback nonce.
-	 * @return string The transient key.
-	 */
 	protected static function code_verifier_key( string $wpnonce ): string {
 		return 'oauth_code_verifier_' . $wpnonce;
 	}
 
-	/**
-	 * Gets the OAuth redirect URI.
-	 *
-	 * @return string The redirect URI.
-	 */
 	protected static function redirect_uri(): string {
 		return admin_url( 'admin.php?page=ogdynamic-oauth-callback' );
 	}
 
-	/**
-	 * Gets the SaaS OAuth redirect URI.
-	 *
-	 * @return string The OAuth redirect URI.
-	 */
 	protected static function oauth_redirect_uri(): string {
 		return self::app_endpoint( 'oauth/wordpress/redirect' );
 	}
 
-	/**
-	 * Gets the full app endpoint URL.
-	 *
-	 * @param string $path The endpoint path.
-	 * @return string The full endpoint URL.
-	 */
 	protected static function app_endpoint( string $path ): string {
 		return trailingslashit( self::app_url() ) . $path;
 	}
 
-	/**
-	 * Gets the base app URL.
-	 *
-	 * @return string The base app URL.
-	 */
 	protected static function app_url(): string {
 		$app_url = preg_replace( '#/api$#', '', untrailingslashit( OGDYNAMIC_API ) );
 

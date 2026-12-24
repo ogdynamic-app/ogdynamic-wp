@@ -13,19 +13,7 @@ use OGDynamic\Template;
 use WP_REST_Request;
 use WP_REST_Server;
 
-/**
- * Class TemplatesController
- *
- * REST API controller for managing OG image templates.
- * Handles CRUD operations for template mappings per post type.
- */
 class TemplatesController {
-
-	/**
-	 * Initializes REST API routes.
-	 *
-	 * @return void
-	 */
 	public static function init(): void {
 		register_rest_route(
 			RestController::NAMESPACE,
@@ -109,20 +97,10 @@ class TemplatesController {
 		);
 	}
 
-	/**
-	 * Checks if user can manage templates.
-	 *
-	 * @return bool True if user has permission, false otherwise.
-	 */
 	public static function can_manage(): bool {
 		return current_user_can( 'manage_options' );
 	}
 
-	/**
-	 * Gets all available templates.
-	 *
-	 * @return \WP_REST_Response REST response with post types and activated templates.
-	 */
 	public static function get(): \WP_REST_Response {
 		$post_types           = Template::available_post_types();
 		$activated_post_types = Template::get_activated_post_types();
@@ -135,12 +113,6 @@ class TemplatesController {
 		);
 	}
 
-	/**
-	 * Gets template for a specific post type.
-	 *
-	 * @param WP_REST_Request $request The REST request object.
-	 * @return \WP_REST_Response REST response with template data and sources.
-	 */
 	public static function get_post_type_template( WP_REST_Request $request ): \WP_REST_Response {
 		$post_type = (string) $request->get_param( 'post_type' );
 
@@ -152,12 +124,6 @@ class TemplatesController {
 		);
 	}
 
-	/**
-	 * Updates template mapping for a post type.
-	 *
-	 * @param WP_REST_Request $request The REST request object.
-	 * @return \WP_REST_Response REST response with updated template data.
-	 */
 	public static function update_post_type_template( WP_REST_Request $request ): \WP_REST_Response {
 		$post_type   = (string) $request->get_param( 'post_type' );
 		$template_id = (string) $request->get_param( 'template_id' );
@@ -174,9 +140,6 @@ class TemplatesController {
 			'template_id' => $template_id,
 			'type'        => $type,
 			'map'         => is_array( $map ) ? $map : array(),
-			// Canvas dimensions drive og:image:width/height and gate the
-			// twitter image link; absent values fall back to the standard
-			// OG size server-side.
 			'width'       => $width,
 			'height'      => $height,
 		);
@@ -190,12 +153,6 @@ class TemplatesController {
 		);
 	}
 
-	/**
-	 * Deletes template mapping for a post type.
-	 *
-	 * @param WP_REST_Request $request The REST request object.
-	 * @return \WP_REST_Response REST response with empty data.
-	 */
 	public static function delete_post_type_template( WP_REST_Request $request ): \WP_REST_Response {
 		$post_type = (string) $request->get_param( 'post_type' );
 
@@ -208,44 +165,18 @@ class TemplatesController {
 		);
 	}
 
-	/**
-	 * Validates template ID format.
-	 *
-	 * @param mixed $value The template ID to validate.
-	 * @return bool True if valid, false otherwise.
-	 */
 	public static function validate_template_id( $value ): bool {
 		return is_string( $value ) && preg_match( '/^[0-9A-HJKMNP-TV-Z]{26}$/i', $value );
 	}
 
-	/**
-	 * Validates template type.
-	 *
-	 * Only canvases are accepted; the design feature has been removed.
-	 *
-	 * @param mixed $value The template type to validate.
-	 * @return bool True if valid, false otherwise.
-	 */
 	public static function validate_template_type( $value ): bool {
 		return 'canvas' === $value;
 	}
 
-	/**
-	 * Sanitizes template ID.
-	 *
-	 * @param mixed $value The template ID to sanitize.
-	 * @return string Sanitized template ID.
-	 */
 	public static function sanitize_template_id( $value ): string {
 		return sanitize_text_field( wp_unslash( (string) $value ) );
 	}
 
-	/**
-	 * Validates map array structure.
-	 *
-	 * @param mixed $value The map to validate.
-	 * @return bool True if valid, false otherwise.
-	 */
 	public static function validate_map( $value ): bool {
 		if ( ! is_array( $value ) ) {
 			return false;
@@ -268,12 +199,6 @@ class TemplatesController {
 		return true;
 	}
 
-	/**
-	 * Sanitizes map array.
-	 *
-	 * @param mixed $value The map to sanitize.
-	 * @return array Sanitized map array.
-	 */
 	public static function sanitize_map( $value ): array {
 		if ( ! is_array( $value ) ) {
 			return array();

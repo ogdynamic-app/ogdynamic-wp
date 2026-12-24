@@ -7,34 +7,9 @@
 
 namespace OGDynamic\Integrations;
 
-/**
- * Class CartBannerSources
- *
- * The universal "abandoned cart data" vocabulary every cart banner maps
- * canvas fields to. Keys are integration-agnostic: each integration
- * declares which keys it can resolve at send time (see Integration::
- * resolvable_sources()) and resolves them from its own data model, so a
- * saved banner keeps working unchanged across integrations.
- *
- * Site sources are core: they resolve from plain WordPress data with no
- * integration involved.
- */
 class CartBannerSources {
-
-	/**
-	 * Source keys resolved by this class (no integration needed).
-	 */
 	public const CORE_KEYS = array( 'site_name', 'site_tagline' );
 
-	/**
-	 * Full source catalog for the mapping UI.
-	 *
-	 * Entries carry no sample values on purpose: previews render the
-	 * canvas with its designed defaults, and placeholder person/product
-	 * data in previews misleads users into thinking it is real content.
-	 *
-	 * @return array[] Each entry: key, label, group, type ('text'|'image').
-	 */
 	public static function catalog(): array {
 		return array(
 			array(
@@ -106,15 +81,6 @@ class CartBannerSources {
 		);
 	}
 
-	/**
-	 * Gets every known source key (used for REST map validation).
-	 *
-	 * Validation accepts the whole catalog, not just the active
-	 * integrations' keys, so banners saved while an integration was active
-	 * stay editable while it is temporarily deactivated.
-	 *
-	 * @return string[] Source keys.
-	 */
 	public static function keys(): array {
 		$keys = array();
 
@@ -125,12 +91,6 @@ class CartBannerSources {
 		return $keys;
 	}
 
-	/**
-	 * Resolves a core (integration-independent) source key.
-	 *
-	 * @param string $key Source key.
-	 * @return string Value, or an empty string for non-core keys.
-	 */
 	public static function core_resolve( string $key ): string {
 		switch ( $key ) {
 			case 'site_name':

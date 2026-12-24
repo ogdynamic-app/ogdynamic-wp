@@ -10,14 +10,7 @@
 namespace OGDynamic;
 
 class MetaTags {
-
-	/**
-	 * Whether meta tags are being output via another plugin.
-	 *
-	 * @var bool
-	 */
 	private static $output_via_plugins = false;
-
 
 	public static function register(): void {
 		if ( self::is_rank_math_active() ) {
@@ -52,7 +45,6 @@ class MetaTags {
 	}
 
 	public static function handle_rank_math_og(): void {
-
 		self::$output_via_plugins = true;
 
 		add_filter(
