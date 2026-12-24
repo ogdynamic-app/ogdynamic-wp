@@ -6,8 +6,14 @@ import type {
   CartBanner,
   CartBannerSource,
   CartBannersPayload,
-  OGDCanvas,
-  OGDCanvasSummary,
+  OgdImageField,
+  OgdImageRow,
+} from "../types";
+import {
+  IMAGE_TYPE_CANVAS,
+  IMAGE_TYPE_RULE_SET,
+  IMAGE_TYPE_SLIDESHOW,
+  imageTypeLabel,
 } from "../types";
 import { useOgdApi } from "../composables/useOgdApi";
 import { useOgdCloudApi } from "../composables/useOgdCloudApi";
@@ -22,6 +28,8 @@ type FieldOption = {
   key: string;
   label: string;
   type?: string;
+  /** Slideshow fields: 1-based frame positions carrying the field. */
+  frames?: number[];
 };
 
 const route = useRoute();
@@ -41,18 +49,20 @@ const success = ref("");
 
 const sources = shallowRef<CartBannerSource[]>([]);
 
-const canvases = shallowRef<OGDCanvasSummary[]>([]);
-const canvas = shallowRef<OGDCanvas>();
-const canvasListFailed = ref(false);
+// One picker for every SaaS image type: canvases, slideshows (GIFs), and
+// rule sets — `v1/images` lists them all, keyed by the id each renders on.
+const images = shallowRef<OgdImageRow[]>([]);
+const imageFields = shallowRef<OgdImageField[]>([]);
+const imageListFailed = ref(false);
 
 // Cursor pagination: the selector lists page one, then loads more as the
 // dropdown list is scrolled to its end.
 const nextCursor = ref<string | null>(null);
-const loadingMoreCanvases = ref(false);
-const hasMoreCanvases = computed(() => nextCursor.value !== null);
-const canvasesLoading = ref(false);
-const canvasLoading = ref(false);
-const canvasError = ref("");
+const loadingMoreImages = ref(false);
+const hasMoreImages = computed(() => nextCursor.value !== null);
+const imagesLoading = ref(false);
+const fieldsLoading = ref(false);
+const fieldsError = ref("");
 
 const linkModes = [
   { value: "recovery", label: "Cart recovery link" },
@@ -62,8 +72,9 @@ const linkModes = [
 
 const formPayload = reactive<{
   name: string;
-  canvas_id: string;
-  canvas_name: string;
+  image_id: string;
+  image_type: number;
+  image_name: string;
   width: number;
   height: number;
   link_mode: string;
@@ -75,8 +86,9 @@ const formPayload = reactive<{
   map: Array<{ attr_key: string; key: string; value?: string }>;
 }>({
   name: "",
-  canvas_id: "",
-  canvas_name: "",
+  image_id: "",
+  image_type: IMAGE_TYPE_CANVAS,
+  image_name: "",
   width: 0,
   height: 0,
   link_mode: "recovery",
@@ -106,48 +118,92 @@ const previewStyle = computed<Record<string, string>>(() => ({
   margin: "0 auto",
 }));
 
-let canvasRequestSeq = 0;
+let imageRequestSeq = 0;
 
 const appUrl = computed(() =>
   window.ogdynamicAdmin.apiUrl.replace(/\/?api\/?$/, ""),
 );
 const createCanvasUrl = computed(() => `${appUrl.value}/canvases/create`);
 const editCanvasUrl = computed(() =>
-  formPayload.canvas_id
-    ? `${appUrl.value}/canvases/${formPayload.canvas_id}/edit`
+  formPayload.image_id
+    ? `${appUrl.value}/canvases/${formPayload.image_id}/edit`
     : "",
 );
 
-const fields = computed<FieldOption[]>(() => {
+/** The selected image's list row — carries its type, name, and canvas status. */
+const selectedImage = computed(() =>
+  images.value.find((image) => image.id === formPayload.image_id),
+);
+
+// Only public canvases render. Slideshows and rule sets do not expose a
+// publish status, so the warning applies to canvases alone.
+const privateCanvasWarning = computed(() => {
+  const image = selectedImage.value;
+
   return (
-    canvas.value?.override_fields.map((field) => ({
-      key: field.field,
-      label: field.name,
-      type: field.type,
-    })) || []
+    image?.type === IMAGE_TYPE_CANVAS &&
+    !!image.imageable?.status &&
+    image.imageable.status !== "public"
   );
 });
 
+const fields = computed<FieldOption[]>(() =>
+  imageFields.value.map((field) => ({
+    key: field.field,
+    label: field.name,
+    type: field.type,
+    frames: field.frames,
+  })),
+);
+
+function imageDescription(image: OgdImageRow): string {
+  if (image.type === IMAGE_TYPE_SLIDESHOW) {
+    return "Animated GIF";
+  }
+  if (image.type === IMAGE_TYPE_RULE_SET) {
+    return "Rule-based image";
+  }
+
+  const { width, height } = image.imageable ?? {};
+
+  return width && height ? `${width}×${height}` : "Canvas";
+}
+
 const selectorOptions = computed(() => {
-  const options = canvases.value.map((c) => ({
-    label: c.name,
-    value: c.id,
-    description: `${c.width}×${c.height}`,
+  type Option = {
+    label: string;
+    value: string;
+    description: string;
+    badge?: string;
+  };
+
+  const options: Option[] = images.value.map((image) => ({
+    label: image.name,
+    value: image.id,
+    description: imageDescription(image),
+    badge:
+      image.type === IMAGE_TYPE_CANVAS &&
+      image.imageable?.status &&
+      image.imageable.status !== "public"
+        ? "Private"
+        : undefined,
   }));
 
-  // A saved banner can point at a canvas the list has not paged to yet —
-  // fall back to the loaded canvas detail so the selector displays its
-  // name. Once paging reaches the canvas, the list entry wins.
-  const selected = canvas.value;
-  if (selected && !options.some((option) => option.value === selected.id)) {
+  // A saved banner can point at an image the list has not paged to yet —
+  // fall back to the banner's stored name and type so the selector still
+  // displays it. Once paging reaches the image, the list entry wins.
+  if (
+    formPayload.image_id &&
+    !options.some((option) => option.value === formPayload.image_id)
+  ) {
     options.unshift({
-      label: selected.name,
-      value: selected.id,
-      description: `${selected.width}×${selected.height}`,
+      label: formPayload.image_name || "Image",
+      value: formPayload.image_id,
+      description: imageTypeLabel(formPayload.image_type).toLowerCase(),
     });
   }
 
-  return [{ label: "Select your canvas", value: "" }, ...options];
+  return [{ label: "Select your image", value: "" }, ...options];
 });
 
 const sourceOptions = computed(() => [
@@ -162,8 +218,11 @@ const sourceOptions = computed(() => [
 ]);
 
 const previewUrl = computed(() =>
-  formPayload.canvas_id
-    ? bannerPreviewUrl({ canvas_id: formPayload.canvas_id })
+  formPayload.image_id
+    ? bannerPreviewUrl({
+        image_id: formPayload.image_id,
+        image_type: formPayload.image_type,
+      })
     : "",
 );
 
@@ -201,10 +260,10 @@ const fieldValue = computed(() => {
 });
 
 watch(
-  () => formPayload.canvas_id,
-  async (canvasId) => {
+  () => formPayload.image_id,
+  async (imageId) => {
     success.value = "";
-    await loadSelectedCanvas(canvasId);
+    await loadSelectedImage(imageId);
   },
 );
 
@@ -230,8 +289,9 @@ async function loadBanner() {
 
   bannerExists.value = true;
   formPayload.name = banner.name;
-  formPayload.canvas_id = banner.canvas_id;
-  formPayload.canvas_name = banner.canvas_name;
+  formPayload.image_id = banner.image_id;
+  formPayload.image_type = banner.image_type ?? IMAGE_TYPE_CANVAS;
+  formPayload.image_name = banner.image_name;
   formPayload.width = banner.width;
   formPayload.height = banner.height;
   formPayload.display_width = banner.display_width || 600;
@@ -249,44 +309,46 @@ async function loadBanner() {
   }
 }
 
-async function loadCanvases() {
-  canvasListFailed.value = false;
+async function loadImages() {
+  imageListFailed.value = false;
   // Drop the stale cursor while refetching so a concurrent load-more
   // cannot append old pages to the fresh list.
   nextCursor.value = null;
 
-  canvasesLoading.value = true;
+  imagesLoading.value = true;
 
   try {
-    const payload = await cloudApi.request<CursorPage<OGDCanvasSummary>>(
-      `v1/canvases?status=public`,
+    const payload = await cloudApi.request<CursorPage<OgdImageRow>>(
+      "v1/images",
     );
-    canvases.value = Array.isArray(payload.data) ? payload.data : [];
+    images.value = Array.isArray(payload.data) ? payload.data : [];
     nextCursor.value = readCursor(payload);
+    // The banner may have loaded before the list — refresh its meta now.
+    applyImageMeta(formPayload.image_id);
   } catch {
-    canvasListFailed.value = true;
+    imageListFailed.value = true;
   } finally {
-    canvasesLoading.value = false;
+    imagesLoading.value = false;
   }
 }
 
-/** Appends the next cursor page to the canvas list (infinite scroll). */
-async function loadMoreCanvases() {
-  if (loadingMoreCanvases.value || nextCursor.value === null) {
+/** Appends the next cursor page to the image list (infinite scroll). */
+async function loadMoreImages() {
+  if (loadingMoreImages.value || nextCursor.value === null) {
     return;
   }
 
-  loadingMoreCanvases.value = true;
+  loadingMoreImages.value = true;
 
   try {
-    const payload = await cloudApi.request<CursorPage<OGDCanvasSummary>>(
-      `v1/canvases?status=public&cursor=${encodeURIComponent(nextCursor.value)}`,
+    const payload = await cloudApi.request<CursorPage<OgdImageRow>>(
+      `v1/images?cursor=${encodeURIComponent(nextCursor.value)}`,
     );
     const items = Array.isArray(payload.data) ? payload.data : [];
-    const known = new Set(canvases.value.map((item) => item.id));
+    const known = new Set(images.value.map((item) => item.id));
 
-    canvases.value = [
-      ...canvases.value,
+    images.value = [
+      ...images.value,
       ...items.filter((item) => !known.has(item.id)),
     ];
 
@@ -295,11 +357,11 @@ async function loadMoreCanvases() {
   } catch {
     // Keep the loaded list and cursor; scrolling retries the page.
   } finally {
-    loadingMoreCanvases.value = false;
+    loadingMoreImages.value = false;
   }
 }
 
-function readCursor(payload: CursorPage<OGDCanvasSummary>): string | null {
+function readCursor<T>(payload: CursorPage<T>): string | null {
   // Laravel puts the cursor at the top level, but API resources nest the
   // paginator inside `meta` — accept both shapes.
   const cursor = payload.next_cursor ?? payload.meta?.next_cursor ?? null;
@@ -307,40 +369,61 @@ function readCursor(payload: CursorPage<OGDCanvasSummary>): string | null {
   return typeof cursor === "string" && cursor !== "" ? cursor : null;
 }
 
-async function loadSelectedCanvas(canvasId: string) {
-  const seq = ++canvasRequestSeq;
-  canvasError.value = "";
+/**
+ * Copies the selected image's list row into the form: name, type, and —
+ * for canvases — dimensions. Rows without a loaded entry (a saved banner
+ * pointing past the paged list) keep the banner's stored values.
+ */
+function applyImageMeta(imageId: string) {
+  const image = images.value.find((item) => item.id === imageId);
 
-  if (!canvasId) {
-    canvas.value = undefined;
-    formPayload.canvas_name = "";
+  if (!image) {
+    return;
+  }
+
+  formPayload.image_type = image.type;
+  formPayload.image_name = image.name;
+  formPayload.width =
+    image.type === IMAGE_TYPE_CANVAS ? image.imageable?.width ?? 0 : 0;
+  formPayload.height =
+    image.type === IMAGE_TYPE_CANVAS ? image.imageable?.height ?? 0 : 0;
+}
+
+async function loadSelectedImage(imageId: string) {
+  const seq = ++imageRequestSeq;
+  fieldsError.value = "";
+
+  if (!imageId) {
+    imageFields.value = [];
+    formPayload.image_type = IMAGE_TYPE_CANVAS;
+    formPayload.image_name = "";
     formPayload.width = 0;
     formPayload.height = 0;
     return;
   }
 
-  canvasLoading.value = true;
+  fieldsLoading.value = true;
 
   try {
-    // The cloud API returns the canvas object directly — no `data` wrapper.
-    const canvasData = await cloudApi.request<OGDCanvas>(
-      `v1/canvases/${canvasId}`,
+    // The fields payload nests the field list under `data` — every image
+    // type answers here: canvas layers, slideshow frames' union, and rule
+    // set params + targets.
+    const payload = await cloudApi.request<{ data?: OgdImageField[] }>(
+      `v1/images/${imageId}/fields`,
     );
 
-    if (seq !== canvasRequestSeq) {
+    if (seq !== imageRequestSeq) {
       return;
     }
 
-    canvas.value = canvasData;
-    formPayload.canvas_name = canvasData.name;
-    formPayload.width = canvasData.width;
-    formPayload.height = canvasData.height;
+    imageFields.value = Array.isArray(payload.data) ? payload.data : [];
+    applyImageMeta(imageId);
     syncFieldMap();
   } catch {
-    // Keep the previously loaded canvas; surface the failure in the banner.
-    canvasError.value = cloudApi.error.value || "Request failed.";
+    // Keep the previously loaded fields; surface the failure in the banner.
+    fieldsError.value = cloudApi.error.value || "Request failed.";
   } finally {
-    canvasLoading.value = false;
+    fieldsLoading.value = false;
   }
 }
 
@@ -366,7 +449,7 @@ function setFieldValue(attrKey: string, value: string) {
 }
 
 function syncFieldMap() {
-  // Drop entries for fields the selected canvas no longer has; keep
+  // Drop entries for fields the selected image no longer has; keep
   // custom values only for entries still set to custom.
   const fieldKeys = new Set(fields.value.map((field) => field.key));
   formPayload.map = formPayload.map.filter(
@@ -415,6 +498,23 @@ function fieldInputId(key: string): string {
   return `ogd-banner-map-${key}`;
 }
 
+/** Field label with a hint about what the field expects. */
+function fieldLabel(field: FieldOption): string {
+  let label = field.label;
+
+  if (field.type === "image") {
+    label += " (image URL)";
+  } else if (field.type === "param") {
+    label += " (rule param)";
+  }
+
+  if (field.frames?.length) {
+    label += ` (frames ${field.frames.join(", ")})`;
+  }
+
+  return label;
+}
+
 async function save() {
   success.value = "";
 
@@ -425,8 +525,9 @@ async function save() {
 
   const payload = {
     name: formPayload.name.trim(),
-    canvas_id: formPayload.canvas_id,
-    canvas_name: formPayload.canvas_name,
+    image_id: formPayload.image_id,
+    image_type: formPayload.image_type,
+    image_name: formPayload.image_name,
     width: formPayload.width,
     height: formPayload.height,
     link,
@@ -481,13 +582,13 @@ async function remove() {
 const canSave = computed(
   () =>
     formPayload.name.trim() !== "" &&
-    formPayload.canvas_id !== "" &&
+    formPayload.image_id !== "" &&
     !saveApi.loading.value,
 );
 
 onMounted(async () => {
   try {
-    await Promise.all([loadCanvases(), loadBanner()]);
+    await Promise.all([loadImages(), loadBanner()]);
   } catch {
     // Errors handled individually.
   } finally {
@@ -518,12 +619,12 @@ onMounted(async () => {
     <p
       class="ogd:mt-2 ogd:mb-6 ogd:max-w-140 ogd:text-[15px] ogd:leading-relaxed ogd:text-gray-500"
     >
-      Map an ogdynamic canvas to cart and customer data. The banner
-      personalizes itself for every recipient when the recovery email is
-      sent.
+      Map an ogdynamic image — canvas, slideshow, or rule set — to cart and
+      customer data. The banner personalizes itself for every recipient when
+      the recovery email is sent.
     </p>
 
-    <!-- Editor skeleton while the banner and canvas list load. -->
+    <!-- Editor skeleton while the banner and image list load. -->
     <div
       v-if="isLoading"
       class="ogd:rounded-[20px] ogd:border ogd:border-gray-100 ogd:bg-white ogd:p-6"
@@ -553,46 +654,46 @@ onMounted(async () => {
             />
           </FormField>
 
-          <FormField label="Canvas" for-id="ogd-banner-canvas">
+          <FormField label="Image" for-id="ogd-banner-image">
             <SearchableSelectInput
-              id="ogd-banner-canvas"
-              v-model="formPayload.canvas_id"
+              id="ogd-banner-image"
+              v-model="formPayload.image_id"
               :options="selectorOptions"
-              :disabled="canvasesLoading || canvasLoading"
-              :has-more="hasMoreCanvases"
-              :loading-more="loadingMoreCanvases"
-              placeholder="Search canvases"
-              @load-more="loadMoreCanvases"
+              :disabled="imagesLoading || fieldsLoading"
+              :has-more="hasMoreImages"
+              :loading-more="loadingMoreImages"
+              placeholder="Search images"
+              @load-more="loadMoreImages"
             />
           </FormField>
 
           <div
-            v-if="canvasError && !canvasListFailed"
+            v-if="fieldsError && !imageListFailed"
             class="ogd:mt-4 ogd:rounded-[14px] ogd:border ogd:border-destructive/25 ogd:bg-destructive/5 ogd:px-3.5 ogd:py-3 ogd:text-destructive"
           >
-            {{ canvasError }}
+            {{ fieldsError }}
           </div>
           <div
-            v-if="canvasListFailed"
+            v-if="imageListFailed"
             class="ogd:mt-4 ogd:rounded-[14px] ogd:border ogd:border-warning/25 ogd:bg-warning-soft ogd:px-3.5 ogd:py-3 ogd:text-[13px] ogd:text-warning-text"
           >
-            Your canvases could not be loaded. If you connected this site
-            before canvases were introduced,
+            Your images could not be loaded.
             <RouterLink
               class="ogd:font-semibold ogd:text-warning-text ogd:underline"
               to="/connection"
             >
-              reconnect your account
+              Reconnect your account
             </RouterLink>
             to refresh access.
           </div>
           <div
-            v-if="canvas && canvas.status !== 'public'"
+            v-if="privateCanvasWarning && selectedImage"
             class="ogd:mt-4 ogd:rounded-[14px] ogd:border ogd:border-warning/25 ogd:bg-warning-soft ogd:px-3.5 ogd:py-3 ogd:text-[13px] ogd:text-warning-text"
           >
-            “{{ canvas.name }}” is {{ canvas.status || "not public" }}. ogdynamic
-            renders banner images only for public canvases — set it to public in
-            the
+            “{{ selectedImage.name }}” is
+            {{ selectedImage.imageable?.status || "not public" }}. ogdynamic
+            renders banner images only for public canvases — set it to public
+            in the
             <a
               class="ogd:font-semibold ogd:text-warning-text ogd:underline"
               :href="editCanvasUrl || createCanvasUrl"
@@ -605,9 +706,9 @@ onMounted(async () => {
           </div>
         </div>
 
-        <!-- Field mapping form for the selected canvas. -->
+        <!-- Field mapping form for the selected image. -->
         <div
-          v-if="formPayload.canvas_id && canvasLoading"
+          v-if="formPayload.image_id && fieldsLoading"
           class="ogd:rounded-[20px] ogd:border ogd:border-gray-100 ogd:bg-white ogd:p-6"
         >
           <div class="ogd:motion-safe:animate-pulse">
@@ -624,7 +725,7 @@ onMounted(async () => {
         </div>
 
         <div
-          v-else-if="formPayload.canvas_id"
+          v-else-if="formPayload.image_id"
           class="ogd:rounded-[20px] ogd:border ogd:border-gray-100 ogd:bg-white ogd:p-6"
         >
           <h2
@@ -637,22 +738,19 @@ onMounted(async () => {
             class="ogd:mt-2! ogd:mb-5 ogd:text-sm ogd:leading-relaxed ogd:text-gray-500"
           >
             Link each overridable field to recipient data. Unmapped fields
-            keep the canvas default.
+            keep the image default.
           </p>
 
           <div
             v-if="!fields.length"
             class="ogd:mt-4 ogd:mb-1 ogd:rounded-[14px] ogd:border ogd:border-gray-100 ogd:bg-gray-50 ogd:px-3.5 ogd:py-3 ogd:text-sm ogd:text-gray-500"
           >
-            No mappable fields found for this canvas.
+            No mappable fields found for this image.
           </div>
 
           <div v-else class="ogd:grid ogd:gap-4">
             <div v-for="field in fields" :key="field.key">
-              <FormField
-                :label="field.label + (field.type === 'image' ? ' (image URL)' : '')"
-                :for-id="fieldInputId(field.key)"
-              >
+              <FormField :label="fieldLabel(field)" :for-id="fieldInputId(field.key)">
                 <SearchableSelectInput
                   :id="fieldInputId(field.key)"
                   :modelValue="fieldMap(field.key)"
@@ -687,7 +785,7 @@ onMounted(async () => {
 
         <!-- Link and sizing settings. -->
         <div
-          v-if="formPayload.canvas_id"
+          v-if="formPayload.image_id"
           class="ogd:rounded-[20px] ogd:border ogd:border-gray-100 ogd:bg-white ogd:p-6"
         >
           <h2
@@ -726,7 +824,7 @@ onMounted(async () => {
       <!-- Live preview and actions. -->
       <div class="ogd:grid ogd:gap-4 ogd:self-start">
         <div
-          v-if="formPayload.canvas_id"
+          v-if="formPayload.image_id"
           class="ogd:overflow-hidden ogd:rounded-[20px] ogd:border ogd:border-gray-100 ogd:bg-white"
         >
           <div class="ogd:border-b ogd:border-gray-100 ogd:p-4">
@@ -736,7 +834,8 @@ onMounted(async () => {
               Preview
             </h2>
             <p class="ogd:mt-1! ogd:mb-0! ogd:text-sm ogd:text-gray-500">
-              {{ formPayload.canvas_name || canvas?.name || "" }} — canvas
+              {{ formPayload.image_name }} —
+              {{ imageTypeLabel(formPayload.image_type).toLowerCase() }}
               defaults shown; recipient data applies when the email is sent
             </p>
           </div>
@@ -753,7 +852,7 @@ onMounted(async () => {
 
         <!-- Banner style — mirrors on the preview above. -->
         <div
-          v-if="formPayload.canvas_id"
+          v-if="formPayload.image_id"
           class="ogd:rounded-[20px] ogd:border ogd:border-gray-100 ogd:bg-white ogd:p-6"
         >
           <h2

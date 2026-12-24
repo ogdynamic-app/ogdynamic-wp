@@ -11,6 +11,7 @@ import {
   INTEGRATION_SLUG_CARTBOUNTY,
   INTEGRATION_SLUG_FUNNELKIT,
   INTEGRATION_SLUG_WCAP,
+  imageTypeLabel,
 } from "../types";
 import { useOgdApi } from "../composables/useOgdApi";
 import UseBannerDialog from "../components/UseBannerDialog.vue";
@@ -74,6 +75,14 @@ function linkLabel(banner: CartBanner): string {
   }
 
   return banner.link === "none" ? "No link" : "Custom link";
+}
+
+/** Card label: the image name, prefixed with the type for non-canvas images. */
+function imageLabel(banner: CartBanner): string {
+  const name = banner.image_name || "Image";
+  const type = imageTypeLabel(banner.image_type);
+
+  return type === "Canvas" ? name : `${type} · ${name}`;
 }
 
 /** Integrations a banner is concretely wired into, shown as card badges. */
@@ -250,8 +259,9 @@ onMounted(() => {
         <p
           class="ogd:mb-5 ogd:mt-0 ogd:text-center! ogd:text-sm ogd:leading-relaxed ogd:text-gray-500"
         >
-          Pick a canvas, map its fields to cart and customer data, and drop
-          the banner into your abandoned cart emails.
+          Pick an image — canvas, slideshow, or rule set — map its fields to
+          cart and customer data, and drop the banner into your abandoned cart
+          emails.
         </p>
         <AppButton size="lg" to="/cart-banners/new">
           Create your first banner
@@ -284,7 +294,7 @@ onMounted(() => {
                 </span>
               </div>
               <p class="ogd:text-sm ogd:text-gray-500">
-                {{ banner.canvas_name || "Canvas" }}
+                {{ imageLabel(banner) }}
                 <span v-if="banner.width && banner.height">
                   · {{ banner.width }}×{{ banner.height }}</span
                 >

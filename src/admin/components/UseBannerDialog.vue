@@ -159,8 +159,9 @@ const assignmentNote = computed(() => {
 function bannerPayload() {
   return {
     name: props.banner.name,
-    canvas_id: props.banner.canvas_id,
-    canvas_name: props.banner.canvas_name,
+    image_id: props.banner.image_id,
+    image_type: props.banner.image_type,
+    image_name: props.banner.image_name,
     width: props.banner.width,
     height: props.banner.height,
     link: props.banner.link,

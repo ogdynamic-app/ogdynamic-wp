@@ -21,6 +21,19 @@ class CartBanners {
 	public const LINK_RECOVERY = 'recovery';
 	public const LINK_NONE     = 'none';
 
+	// SaaS image types (the `images` table's `type` column — the id is the
+	// pointed-at row's own primary key, so `image_id` renders as-is).
+	public const IMAGE_TYPE_CANVAS    = 1;
+	public const IMAGE_TYPE_SLIDESHOW = 2;
+	public const IMAGE_TYPE_RULE_SET  = 3;
+
+	// CDN path segment per image type: /c/ canvas, /g/ slideshow GIF, /r/ rule set.
+	protected const IMAGE_PATHS = array(
+		self::IMAGE_TYPE_CANVAS    => 'c',
+		self::IMAGE_TYPE_SLIDESHOW => 'g',
+		self::IMAGE_TYPE_RULE_SET  => 'r',
+	);
+
 	public const RESERVED_ATTRS = array( 'id', 'width', 'alt', 'link', 'fallback', 'prefix', 'suffix', 'class' );
 
 	public static function register_shortcode(): void {
@@ -90,6 +103,8 @@ class CartBanners {
 			$banner = maybe_unserialize( $row['option_value'] );
 
 			if ( is_array( $banner ) && ! empty( $banner['id'] ) ) {
+				$banner = self::normalize( $banner );
+
 				$banners[ (string) $banner['id'] ] = $banner;
 			}
 		}
@@ -106,7 +121,30 @@ class CartBanners {
 
 		$banner = Settings::get( self::OPTION_PREFIX . $id );
 
-		return is_array( $banner ) ? $banner : null;
+		return is_array( $banner ) ? self::normalize( $banner ) : null;
+	}
+
+	/**
+	 * Fill in the image fields a stored record is missing. Records saved
+	 * before image-type support carry `canvas_id`/`canvas_name` only — a
+	 * canvas is image type 1, and an image id *is* the canvas id, so those
+	 * records are valid canvas banners as-is.
+	 *
+	 * @param array $banner Stored banner record.
+	 * @return array Normalized record with `image_id`/`image_type` set.
+	 */
+	protected static function normalize( array $banner ): array {
+		if ( ! isset( $banner['image_type'] ) ) {
+			$banner['image_type'] = self::IMAGE_TYPE_CANVAS;
+		}
+
+		if ( '' === (string) ( $banner['image_id'] ?? '' ) && isset( $banner['canvas_id'] ) ) {
+			$banner['image_id']   = (string) $banner['canvas_id'];
+			$banner['image_name'] = (string) ( $banner['canvas_name'] ?? '' );
+			unset( $banner['canvas_id'], $banner['canvas_name'] );
+		}
+
+		return $banner;
 	}
 
 	public static function save( array $banner ): array {
@@ -263,7 +301,12 @@ class CartBanners {
 
 		$params = self::filter_params( $params );
 
-		$url = untrailingslashit( OGDYNAMIC_CDN ) . '/c/' . rawurlencode( (string) $banner['canvas_id'] );
+		// Canvas, slideshow GIF, or rule set — same flat params, one path
+		// segment per type.
+		$type = (int) ( $banner['image_type'] ?? self::IMAGE_TYPE_CANVAS );
+		$path = self::IMAGE_PATHS[ $type ] ?? self::IMAGE_PATHS[ self::IMAGE_TYPE_CANVAS ];
+
+		$url = untrailingslashit( OGDYNAMIC_CDN ) . '/' . $path . '/' . rawurlencode( (string) ( $banner['image_id'] ?? '' ) );
 
 		if ( array() !== $params ) {
 			$url .= '?' . http_build_query( self::decode_entities( $params ) );

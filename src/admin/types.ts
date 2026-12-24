@@ -23,6 +23,58 @@ export type OGDCanvas = OGDCanvasSummary & {
   override_fields: OGDCanvasOverrideField[];
 };
 
+/** SaaS image types (`images.type`) — 1 = canvas, 2 = slideshow, 3 = rule set. */
+export const IMAGE_TYPE_CANVAS = 1;
+export const IMAGE_TYPE_SLIDESHOW = 2;
+export const IMAGE_TYPE_RULE_SET = 3;
+
+export function imageTypeLabel(type: number): string {
+  if (type === IMAGE_TYPE_SLIDESHOW) {
+    return "Slideshow";
+  }
+  if (type === IMAGE_TYPE_RULE_SET) {
+    return "Rule set";
+  }
+  return "Canvas";
+}
+
+/**
+ * One row of `GET v1/images` — a canvas, slideshow, or rule set. The row's
+ * `id` is the pointed-at object's own id, so it renders as-is on the CDN
+ * (`/c/`, `/g/`, `/r/` per type). `imageable` carries the type-specific
+ * card data: canvases add `width`/`height`/`status`, slideshows add
+ * `canvas_id`/`loop_count`, rule sets add their own `name`.
+ */
+export type OgdImageRow = {
+  id: string;
+  type: number;
+  name: string;
+  imageable?: {
+    id?: string;
+    width?: number;
+    height?: number;
+    /** Canvas only — only `public` canvases render. */
+    status?: string | null;
+    canvas_id?: string;
+    loop_count?: number;
+    name?: string;
+    updated_at?: string;
+  } | null;
+};
+
+/**
+ * One mappable field from `GET v1/images/{id}/fields` — `text`, `image`,
+ * or `param` (a rule-set condition key). Slideshow fields add `frames`:
+ * the 1-based frame positions carrying the field.
+ */
+export type OgdImageField = {
+  field: string;
+  name: string;
+  type: string;
+  default: string | null;
+  frames?: number[];
+};
+
 export type PostTypeOption = {
   name: string;
   label: string;
@@ -49,7 +101,7 @@ export type CursorPage<T> = {
 
 export type CartBannerMapEntry = {
   attr_key: string;
-  /** Source key, `custom`, or `''` (canvas default). */
+  /** Source key, `custom`, or `''` (image default). */
   key: string;
   /** Static value used when `key` is `custom`. */
   value?: string;
@@ -71,8 +123,12 @@ export type WcapAssignment = {
 export type CartBanner = {
   id: string;
   name: string;
-  canvas_id: string;
-  canvas_name: string;
+  /** SaaS image id — the canvas's, slideshow's, or rule set's own id. */
+  image_id: string;
+  /** `IMAGE_TYPE_CANVAS` (1), `IMAGE_TYPE_SLIDESHOW` (2), or `IMAGE_TYPE_RULE_SET` (3). */
+  image_type: number;
+  image_name: string;
+  /** Canvas dimensions only; 0 for slideshows and rule sets. */
   width: number;
   height: number;
   /** `recovery`, `none`, or a URL. */
