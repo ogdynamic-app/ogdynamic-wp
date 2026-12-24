@@ -39,10 +39,6 @@ export type RuntimeConfig = {
   apiKey: string;
 };
 
-export type ApiData<T> = {
-  data: T;
-};
-
 /** Laravel cursor pagination response from the cloud API. */
 export type CursorPage<T> = {
   data: T[];

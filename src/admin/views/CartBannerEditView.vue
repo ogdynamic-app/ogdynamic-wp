@@ -2,7 +2,6 @@
 import { computed, reactive, ref, shallowRef, watch, onMounted } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import type {
-  ApiData,
   CursorPage,
   CartBanner,
   CartBannerSource,
@@ -323,7 +322,8 @@ async function loadSelectedCanvas(canvasId: string) {
   canvasLoading.value = true;
 
   try {
-    const { data } = await cloudApi.request<ApiData<OGDCanvas>>(
+    // The cloud API returns the canvas object directly — no `data` wrapper.
+    const canvasData = await cloudApi.request<OGDCanvas>(
       `v1/canvases/${canvasId}`,
     );
 
@@ -331,10 +331,10 @@ async function loadSelectedCanvas(canvasId: string) {
       return;
     }
 
-    canvas.value = data;
-    formPayload.canvas_name = data.name;
-    formPayload.width = data.width;
-    formPayload.height = data.height;
+    canvas.value = canvasData;
+    formPayload.canvas_name = canvasData.name;
+    formPayload.width = canvasData.width;
+    formPayload.height = canvasData.height;
     syncFieldMap();
   } catch {
     // Keep the previously loaded canvas; surface the failure in the banner.

@@ -2,7 +2,7 @@
 import { computed, ref, onMounted } from "vue";
 import { useOgdCloudApi } from "../composables/useOgdCloudApi";
 import AppButton from "../components/AppButton.vue";
-import type { ApiData, User } from "../types";
+import type { User } from "../types";
 
 const cloudApi = useOgdCloudApi();
 const account = ref<User | undefined>();
@@ -11,8 +11,8 @@ const isLoading = ref(true);
 
 async function loadAccount() {
   try {
-    const { data } = await cloudApi.request<ApiData<User>>("/v1/me");
-    account.value = data;
+    // The cloud API returns the user object directly — no `data` wrapper.
+    account.value = await cloudApi.request<User>("/v1/me");
   } catch {
     account.value = undefined;
   } finally {
