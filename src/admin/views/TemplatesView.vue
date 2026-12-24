@@ -105,7 +105,7 @@ onMounted(loadData);
         class="ogd:rounded-[20px] ogd:border ogd:border-gray-100 ogd:bg-white ogd:p-6"
         aria-hidden="true"
       >
-        <div class="ogd:animate-pulse">
+        <div class="ogd:motion-safe:animate-pulse">
           <div class="ogd:flex ogd:items-start ogd:justify-between ogd:gap-3">
             <div
               class="ogd:h-6 ogd:w-16 ogd:rounded-full ogd:bg-gray-100"

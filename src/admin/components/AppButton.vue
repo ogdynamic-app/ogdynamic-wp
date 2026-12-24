@@ -42,7 +42,7 @@ const classes = computed(() => [
   // Variant.
   {
     primary:
-      "ogd:border-transparent ogd:bg-primary ogd:text-white! ogd:hover:border-primary-hover ogd:hover:bg-primary-hover",
+      "ogd:border-transparent ogd:bg-[#111827] ogd:text-white! ogd:hover:bg-[#030712]",
     secondary:
       "ogd:border-gray-200 ogd:bg-white ogd:text-gray-700 ogd:hover:border-primary ogd:hover:text-primary",
     danger:

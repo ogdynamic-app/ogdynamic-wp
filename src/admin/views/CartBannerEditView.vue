@@ -2,7 +2,6 @@
 import { computed, reactive, ref, shallowRef, watch, onMounted } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import type {
-  ApiData,
   CursorPage,
   CartBanner,
   CartBannerSource,
@@ -323,7 +322,8 @@ async function loadSelectedCanvas(canvasId: string) {
   canvasLoading.value = true;
 
   try {
-    const { data } = await cloudApi.request<ApiData<OGDCanvas>>(
+    // The cloud API returns the canvas object directly — no `data` wrapper.
+    const canvasData = await cloudApi.request<OGDCanvas>(
       `v1/canvases/${canvasId}`,
     );
 
@@ -331,10 +331,10 @@ async function loadSelectedCanvas(canvasId: string) {
       return;
     }
 
-    canvas.value = data;
-    formPayload.canvas_name = data.name;
-    formPayload.width = data.width;
-    formPayload.height = data.height;
+    canvas.value = canvasData;
+    formPayload.canvas_name = canvasData.name;
+    formPayload.width = canvasData.width;
+    formPayload.height = canvasData.height;
     syncFieldMap();
   } catch {
     // Keep the previously loaded canvas; surface the failure in the banner.
@@ -528,7 +528,7 @@ onMounted(async () => {
       v-if="isLoading"
       class="ogd:rounded-[20px] ogd:border ogd:border-gray-100 ogd:bg-white ogd:p-6"
     >
-      <div class="ogd:animate-pulse">
+      <div class="ogd:motion-safe:animate-pulse">
         <div class="ogd:h-4 ogd:w-28 ogd:rounded-md ogd:bg-gray-100"></div>
         <div class="ogd:mt-2 ogd:h-11 ogd:w-full ogd:rounded-xl ogd:bg-gray-100"></div>
         <div class="ogd:mt-5 ogd:h-4 ogd:w-20 ogd:rounded-md ogd:bg-gray-100"></div>
@@ -610,7 +610,7 @@ onMounted(async () => {
           v-if="formPayload.canvas_id && canvasLoading"
           class="ogd:rounded-[20px] ogd:border ogd:border-gray-100 ogd:bg-white ogd:p-6"
         >
-          <div class="ogd:animate-pulse">
+          <div class="ogd:motion-safe:animate-pulse">
             <div class="ogd:h-5 ogd:w-36 ogd:rounded-md ogd:bg-gray-100"></div>
             <div class="ogd:mt-3 ogd:h-4 ogd:w-full ogd:rounded-md ogd:bg-gray-100"></div>
             <div class="ogd:mt-2 ogd:h-4 ogd:w-4/5 ogd:rounded-md ogd:bg-gray-100"></div>
@@ -854,6 +854,11 @@ onMounted(async () => {
               }}
             </AppButton>
           </div>
+
+          <!-- Polite live region: the v-if boxes below are shown, not
+               changed. -->
+          <span class="ogd:sr-only" role="status">{{ saveApi.error.value }}</span>
+          <span class="ogd:sr-only" role="status">{{ deleteApi.error.value }}</span>
 
           <div
             v-if="saveApi.error.value"

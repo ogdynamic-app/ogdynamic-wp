@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, shallowRef, watch, onMounted } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
-import type { ApiData, CursorPage, OGDCanvas, OGDCanvasSummary } from "../types";
+import type { CursorPage, OGDCanvas, OGDCanvasSummary } from "../types";
 import { useOgdApi } from "../composables/useOgdApi";
 import { useOgdCloudApi } from "../composables/useOgdCloudApi";
 import FormField from "../components/forms/FormField.vue";
@@ -265,7 +265,8 @@ async function loadCanvas(canvasId: string, seq: number) {
   templateLoading.value = true;
 
   try {
-    const { data } = await cloudApi.request<ApiData<OGDCanvas>>(
+    // The cloud API returns the canvas object directly — no `data` wrapper.
+    const canvasData = await cloudApi.request<OGDCanvas>(
       `v1/canvases/${canvasId}`,
     );
 
@@ -273,9 +274,9 @@ async function loadCanvas(canvasId: string, seq: number) {
       return;
     }
 
-    canvas.value = data;
-    formPayload.width = data.width;
-    formPayload.height = data.height;
+    canvas.value = canvasData;
+    formPayload.width = canvasData.width;
+    formPayload.height = canvasData.height;
     syncFieldMap();
   } catch {
     // Keep the previously loaded canvas; surface the failure in the banner.
@@ -411,7 +412,7 @@ onMounted(async () => {
       v-if="wordpressApi.loading.value"
       class="ogd:mb-4.5 ogd:rounded-[20px] ogd:border ogd:border-gray-100 ogd:bg-white ogd:p-6"
     >
-      <div class="ogd:animate-pulse">
+      <div class="ogd:motion-safe:animate-pulse">
         <div
           class="ogd:grid ogd:grid-cols-[minmax(0,1fr)_auto] ogd:items-end ogd:gap-4 max-[720px]:ogd:grid-cols-1 max-[720px]:ogd:items-stretch"
         >
@@ -593,7 +594,7 @@ onMounted(async () => {
         v-if="formPayload.template_id && templateLoading"
         class="ogd:rounded-[20px] ogd:border ogd:border-gray-100 ogd:bg-white ogd:p-6"
       >
-        <div class="ogd:animate-pulse">
+        <div class="ogd:motion-safe:animate-pulse">
           <div class="ogd:h-5 ogd:w-36 ogd:rounded-md ogd:bg-gray-100"></div>
           <div
             class="ogd:mt-3 ogd:h-4 ogd:w-full ogd:rounded-md ogd:bg-gray-100"
@@ -720,6 +721,9 @@ onMounted(async () => {
           </AppButton>
         </div>
 
+        <!-- Polite live region: the v-if box below is shown, not changed. -->
+        <span class="ogd:sr-only" role="status">{{ wordpressApi.error.value }}</span>
+
         <div
           v-if="wordpressApi.error.value"
           class="ogd:mt-4 ogd:rounded-[14px] ogd:border ogd:border-destructive/25 ogd:bg-destructive/5 ogd:px-3.5 ogd:py-3 ogd:text-destructive"
@@ -740,7 +744,7 @@ onMounted(async () => {
           v-if="formPayload.template_id && templateLoading"
           class="ogd:overflow-hidden ogd:rounded-[20px] ogd:border ogd:border-gray-100 ogd:bg-white"
         >
-          <div class="ogd:animate-pulse">
+          <div class="ogd:motion-safe:animate-pulse">
             <div class="ogd:border-b ogd:border-gray-100 ogd:p-4">
               <div
                 class="ogd:h-5 ogd:w-24 ogd:rounded-md ogd:bg-gray-100"
