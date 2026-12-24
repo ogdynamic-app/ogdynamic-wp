@@ -45,8 +45,7 @@ const wcap = computed<IntegrationStatus | undefined>(() =>
   integrations.value.find((item) => item.slug === INTEGRATION_SLUG_WCAP),
 );
 
-// Per-banner usage dialog ("Use in FunnelKit" / "Use in CartBounty" /
-// "Use in Abandoned Cart Lite").
+// Per-banner usage dialog.
 const dialogOpen = ref(false);
 const dialogMode = ref<IntegrationMode>(INTEGRATION_SLUG_FUNNELKIT);
 const dialogBanner = ref<CartBanner | undefined>();
@@ -86,12 +85,7 @@ type BannerIntegration = {
 function bannerIntegrations(banner: CartBanner): BannerIntegration[] {
   const list: BannerIntegration[] = [];
 
-  // Only concrete per-banner wiring is badge-worthy; FunnelKit registers a
-  // merge tag for every banner automatically, so a FunnelKit badge would
-  // carry no information. Badges only show while their plugin is active —
-  // a deactivated plugin renders nothing, so a badge would advertise an
-  // integration that is not in use (the saved assignment is preserved and
-  // the badge returns when the plugin comes back).
+  // Only concrete per-banner wiring is badged.
   const assignment = banner.cartbounty;
 
   if (assignment && cartBounty.value?.available) {

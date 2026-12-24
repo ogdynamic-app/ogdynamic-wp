@@ -33,7 +33,7 @@ import wcapMark from "../assets/icons/wcap-mark.png";
  * Per-banner "how to use this banner" dialog. Three modes:
  * - `funnelkit`: banner-specific merge tag + insertion steps.
  * - `cartbounty`: email/placement assignment saved onto the banner.
- * - `wcap`: position assignment saved onto the banner (one banner per plugin).
+ * - `wcap`: position assignment.
  */
 const props = defineProps<{
   banner: CartBanner;
@@ -42,7 +42,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  /** Fired after an assignment (CartBounty or Abandoned Cart Lite) was saved. */
+  /** Fired after an assignment was saved. */
   saved: [];
 }>();
 
@@ -96,8 +96,6 @@ const emailId = ref("");
 const placement = ref("");
 const wcapPosition = ref("");
 
-// Saved WCAP state mirrors the CartBounty fallbacks: unassigned opens at
-// "Not assigned" (empty), so saving without picking anything is a no-op.
 const savedWcapPosition = computed(() => props.banner.wcap?.position ?? "");
 
 const wcapPlacementOptions = computed(() =>
@@ -157,9 +155,7 @@ const assignmentNote = computed(() => {
   return `Every recipient of ${email} sees this banner${place ? ` ${place}` : ""}, personalized with their own name, products and cart total. Assigning it to an email that already has a banner replaces that banner.`;
 });
 
-// The PUT requires the banner's own fields alongside any assignment change.
-// Style keys are left out so the saved values are kept, and so is the other
-// integration's assignment.
+// Omit style and other assignment keys so the PUT preserves them.
 function bannerPayload() {
   return {
     name: props.banner.name,
@@ -190,12 +186,10 @@ async function saveAssignment() {
     open.value = false;
     emit("saved");
   } catch {
-    // Error handled by API error state.
+    // Shown via api.error.
   }
 }
 
-// WCAP assignment: position only. "Not assigned" (empty) clears it, and
-// saving a claim replaces the previous holder (one banner per plugin).
 const wcapOptions = computed(() => [
   { value: "", label: "Not assigned" },
   ...wcapPlacementOptions.value,
@@ -216,8 +210,6 @@ const wcapNote = computed(() => {
     return "No position selected — saving removes this banner from Abandoned Cart Lite emails.";
   }
 
-  // Only a recovery-linked banner restores the cart — the banner's own
-  // link setting decides, so the promise is only made when it holds.
   const click = props.banner.link === "recovery"
     ? " — and clicking it restores their cart"
     : "";
@@ -430,7 +422,6 @@ async function saveWcapAssignment() {
           </template>
         </template>
 
-        <!-- Abandoned Cart Lite mode: position assignment. -->
         <template v-else>
           <DialogTitle
             class="ogd:m-0 ogd:flex ogd:items-center ogd:gap-3 ogd:font-display ogd:text-lg ogd:font-bold ogd:text-gray-900"

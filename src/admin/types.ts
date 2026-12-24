@@ -67,9 +67,8 @@ export type CartBountyAssignment = {
   placement: string;
 };
 
-/** Abandoned Cart Lite assignment stored on the banner: position only (one banner per plugin). */
+/** Abandoned Cart Lite assignment (position only). */
 export type WcapAssignment = {
-  /** Position key (see WcapIntegration::PLACEMENTS). */
   position: string;
 };
 
@@ -92,7 +91,7 @@ export type CartBanner = {
   map: CartBannerMapEntry[];
   /** CartBounty email assignment, or null when the banner is unused there. */
   cartbounty?: CartBountyAssignment | null;
-  /** Abandoned Cart Lite assignment, or null when the banner is unused there. */
+  /** Abandoned Cart Lite assignment. */
   wcap?: WcapAssignment | null;
   created_at: string;
   updated_at: string;

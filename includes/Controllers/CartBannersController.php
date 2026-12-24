@@ -279,16 +279,6 @@ class CartBannersController {
 		);
 	}
 
-	/**
-	 * Sanitizes the banner's Abandoned Cart Lite assignment.
-	 *
-	 * Position only — the channel is one-per-plugin (see
-	 * CartBanners::claim_wcap_channel()), so there is no email selector.
-	 * Only a position the integration actually renders is accepted.
-	 *
-	 * @param mixed $value Raw assignment ({position}) or null.
-	 * @return array|null Assignment, or null when cleared/invalid.
-	 */
 	protected static function sanitize_wcap_assignment( $value ): ?array {
 		if ( ! is_array( $value ) ) {
 			return null;
@@ -368,6 +358,7 @@ class CartBannersController {
 				'validate_callback' => array( self::class, 'validate_map' ),
 				'sanitize_callback' => array( self::class, 'sanitize_map' ),
 			),
+			// No type: core rejects the clearing null during sanitize.
 			'cartbounty'    => array(
 				'required'          => false,
 				'validate_callback' => array( self::class, 'validate_assignment' ),
@@ -379,19 +370,6 @@ class CartBannersController {
 		);
 	}
 
-	/**
-	 * Validates an Abandoned Cart Lite assignment shape.
-	 *
-	 * Null (or an empty object) clears the assignment, and the position
-	 * must be one the integration renders. The arg declares no `type` on
-	 * purpose: core's injected rest_parse_request_arg would run schema
-	 * validation inside the SANITIZE step and reject the clearing null
-	 * before this callback ever runs — the custom validate_callback owns
-	 * the whole shape check instead.
-	 *
-	 * @param mixed $value The assignment to validate.
-	 * @return bool True if valid, false otherwise.
-	 */
 	public static function validate_wcap_assignment( $value ): bool {
 		if ( null === $value || array() === $value ) {
 			return true;
@@ -403,18 +381,6 @@ class CartBannersController {
 			&& isset( WcapIntegration::PLACEMENTS[ $value['position'] ] );
 	}
 
-	/**
-	 * Validates a CartBounty assignment shape.
-	 *
-	 * Null (or an empty object) clears the assignment. The arg declares
-	 * no `type` on purpose: core's injected rest_parse_request_arg would
-	 * run schema validation inside the SANITIZE step and reject the
-	 * clearing null before this callback ever runs — the custom
-	 * validate_callback owns the whole shape check instead.
-	 *
-	 * @param mixed $value The assignment to validate.
-	 * @return bool True if valid, false otherwise.
-	 */
 	public static function validate_assignment( $value ): bool {
 		if ( null === $value || array() === $value ) {
 			return true;

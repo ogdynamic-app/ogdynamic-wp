@@ -194,9 +194,7 @@ class CartBanners {
 	 *
 	 * A banner's CartBounty assignment (`cartbounty` => {email, placement})
 	 * claims one automation email — saving an assignment clears it from
-	 * any other banner, so every email renders at most one banner. Its
-	 * Abandoned Cart Lite assignment (`wcap` => {position}) likewise
-	 * claims the plugin's single banner slot.
+	 * any other banner, so every email renders at most one banner.
 	 *
 	 * @param array $banner Sanitized banner payload.
 	 * @return array Saved banner.
@@ -254,15 +252,6 @@ class CartBanners {
 		}
 	}
 
-	/**
-	 * Clears the Abandoned Cart Lite assignment from other banners.
-	 *
-	 * One banner renders per channel (Tyche's merge-tag filters carry no
-	 * email-template id), so a new claim replaces the previous holder.
-	 *
-	 * @param array $banner Banner payload being saved.
-	 * @return void
-	 */
 	protected static function claim_wcap_channel( array $banner ): void {
 		if ( empty( $banner['wcap'] ) ) {
 			return;

@@ -1,6 +1,6 @@
 <?php
 /**
- * Abandoned Cart Lite (Tyche) send context builder.
+ * Abandoned Cart Lite (Tyche) send context.
  *
  * @package OGD
  */
@@ -9,88 +9,21 @@ namespace OGDynamic\Integrations\Wcap;
 
 use OGDynamic\Integrations\SendContext;
 
-/**
- * Class Sources
- *
- * Builds the normalized SendContext from the abandoned-cart row Tyche's
- * cron is currently emailing.
- *
- * The recovery link is captured on Tyche's `cart.link` merge-tag filter,
- * which the cron fires for every email shortly before the `products.cart`
- * filter our banner renders on, passing the same cart row to both. The
- * finished track URL is the only place the link exists — it embeds
- * Tyche's sent-history row id and an HMAC of it, so it cannot be rebuilt
- * independently.
- *
- * Amounts are the amounts Tyche's own cart table prints in the same email
- * (see line_amount()), never live product prices — the banner sits next
- * to that table and must not quote different numbers.
- */
 class Sources {
 
-	/**
-	 * Captured cart row for the render stage (null = none this render).
-	 *
-	 * @var object|null
-	 */
 	protected static ?object $cart = null;
 
-	/**
-	 * The captured row's items whose product still exists — the rows
-	 * Tyche's cart table renders.
-	 *
-	 * @var array[]
-	 */
 	protected static array $items = array();
 
-	/**
-	 * Items Tyche's table adds to its Cart Total row. Its item loop resets
-	 * the running total whenever it meets a missing product, so only the
-	 * surviving lines after the last missing one are counted there.
-	 *
-	 * @var array[]
-	 */
 	protected static array $total_items = array();
 
-	/**
-	 * Whether Tyche's table renders for the captured row, vs. replacing
-	 * itself with its "Product no longer exists" notice (its `$p_exists`
-	 * flag is the last line's product lookup).
-	 *
-	 * @var bool
-	 */
 	protected static bool $table_renders = false;
 
-	/**
-	 * Captured cart recovery link (empty = none this render).
-	 *
-	 * @var string
-	 */
 	protected static string $recovery_url = '';
 
-	/**
-	 * Id of the cart row the recovery link was captured for (0 = unknown).
-	 *
-	 * @var int
-	 */
 	protected static int $recovery_cart_id = 0;
 
-	/**
-	 * Capture callback for the `cart.link` merge-tag filter.
-	 *
-	 * The filter also passes the cart row being emailed; its id is kept
-	 * with the link so the render stage only ever uses a link captured
-	 * for the very row it renders (see recipient_recovery_url()).
-	 *
-	 * @param mixed       $url    Finished recovery track URL (string from Tyche).
-	 * @param mixed       $unused Tyche's literal false placeholder argument.
-	 * @param object|null $cart   Row from Tyche's abandoned cart history table.
-	 * @return mixed The URL, unchanged.
-	 */
 	public static function capture_link( $url, $unused = false, $cart = null ) {
-		// A third-party filter earlier on Tyche's hook returning a
-		// non-string leaves nothing to capture, and our callback must not
-		// fatal the send.
 		$valid = is_string( $url ) && '' !== $url;
 
 		self::$recovery_url     = $valid ? $url : '';
@@ -99,16 +32,6 @@ class Sources {
 		return $url;
 	}
 
-	/**
-	 * Sets the cart row the render stage builds its context from.
-	 *
-	 * The row's product-existence lookups run here, once: the surviving
-	 * items (the table's rows), the running Cart Total subset and whether
-	 * the table or its "Product no longer exists" notice renders.
-	 *
-	 * @param object $cart Row from Tyche's abandoned cart history table.
-	 * @return void
-	 */
 	public static function set_cart( object $cart ): void {
 		self::$cart = $cart;
 
@@ -117,7 +40,6 @@ class Sources {
 		$last_exists = false;
 
 		foreach ( self::items( $cart ) as $item ) {
-			// Tyche's loop appends the row for every existing product.
 			if ( self::product_exists( $item ) ) {
 				$existing[]    = $item;
 				$total_items[] = $item;
@@ -125,8 +47,7 @@ class Sources {
 				continue;
 			}
 
-			// A missing product resets Tyche's running Cart Total, and
-			// its table-vs-notice switch reads the last line's lookup.
+			// Tyche resets its total at each missing product.
 			$total_items = array();
 			$last_exists = false;
 		}
@@ -136,30 +57,10 @@ class Sources {
 		self::$table_renders = $last_exists;
 	}
 
-	/**
-	 * Whether Tyche's cart table renders for the captured row.
-	 *
-	 * Tyche swaps its whole table for a "Product no longer exists" notice
-	 * when its `$p_exists` flag is false, and that flag is just the last
-	 * line's product lookup. The banner steps aside with the table: one
-	 * wrapped around that notice would advertise a cart the email says
-	 * cannot be recovered.
-	 *
-	 * @return bool
-	 */
 	public static function renders_table(): bool {
 		return self::$table_renders;
 	}
 
-	/**
-	 * Clears the captured state after the email render.
-	 *
-	 * Runs on every products.cart render — banner or not — so a following
-	 * render in the same process can never inherit the previous
-	 * recipient's data.
-	 *
-	 * @return void
-	 */
 	public static function clear(): void {
 		self::$cart             = null;
 		self::$items            = array();
@@ -169,11 +70,6 @@ class Sources {
 		self::$recovery_cart_id = 0;
 	}
 
-	/**
-	 * Builds the send context from the captured cart row.
-	 *
-	 * @return SendContext Empty context outside a real email send.
-	 */
 	public static function context(): SendContext {
 		$cart = self::$cart;
 
@@ -208,25 +104,6 @@ class Sources {
 		);
 	}
 
-	/**
-	 * The captured recovery link — but only when it was captured for this
-	 * very cart row.
-	 *
-	 * Tyche's cron fires the link filter for a row and, a few lines later,
-	 * the block filter for that same row, so in its real send loop the two
-	 * always pair up. The capture is cleared on every block render — but a
-	 * template that sends `{{cart.link}}` without `{{products.cart}}`
-	 * leaves its capture in place, because nothing renders to clear it.
-	 * The cron itself never uses such a lingering link (each block render is
-	 * preceded by its own row's capture), yet the block filter is public
-	 * API: any other caller rendering it for a different row would inherit
-	 * it and email a banner restoring someone else's cart. The row id
-	 * travels with the capture, so a mismatch means no link: the banner
-	 * renders unlinked rather than pointing at the wrong cart.
-	 *
-	 * @param object $cart Cart row.
-	 * @return string|null Recovery URL captured for this row, or null.
-	 */
 	protected static function recipient_recovery_url( object $cart ): ?string {
 		if ( '' === self::$recovery_url || self::$recovery_cart_id < 1 || ! isset( $cart->id ) ) {
 			return null;
@@ -239,16 +116,6 @@ class Sources {
 		return self::$recovery_url;
 	}
 
-	/**
-	 * Resolves the recipient's names from the cart row.
-	 *
-	 * Mirrors Tyche's own resolution: guests' names live in their guest
-	 * table keyed by the row's user_id; registered customers prefer the
-	 * billing user meta and fall back to the account name.
-	 *
-	 * @param object $cart Cart row.
-	 * @return array{0: string|null, 1: string|null} First and last name.
-	 */
 	protected static function customer_names( object $cart ): array {
 		$user_id = isset( $cart->user_id ) ? (int) $cart->user_id : 0;
 
@@ -298,16 +165,6 @@ class Sources {
 		);
 	}
 
-	/**
-	 * Decodes the cart row's serialized cart contents.
-	 *
-	 * Tyche stores WooCommerce's own cart contents, so every line carries
-	 * the abandonment-time amounts WooCommerce computed for it.
-	 *
-	 * @param object $cart Cart row.
-	 * @return array[] Items: {product_id, variation_id, quantity,
-	 *                       line_total, line_subtotal, line_tax, line_subtotal_tax}.
-	 */
 	protected static function items( object $cart ): array {
 		if ( empty( $cart->abandoned_cart_info ) ) {
 			return array();
@@ -340,30 +197,10 @@ class Sources {
 		return $items;
 	}
 
-	/**
-	 * Whether an item's product still exists — the lookup Tyche's cart
-	 * table performs for each line. The table looks the parent product up
-	 * for a variation line, so the same lookup decides here; a line whose
-	 * product is gone contributes nothing to the table and nothing to the
-	 * banner.
-	 *
-	 * @param array $item Cart item.
-	 * @return bool
-	 */
 	protected static function product_exists( array $item ): bool {
 		return function_exists( 'wc_get_product' ) && wc_get_product( $item['product_id'] ) instanceof \WC_Product;
 	}
 
-	/**
-	 * The cart total exactly as Tyche's cart table computes it.
-	 *
-	 * Zero is returned as zero: a fully discounted cart prints $0.00 in
-	 * the table, so the banner must print the same rather than fall back
-	 * to the canvas default.
-	 *
-	 * @param array $mode From tax_mode().
-	 * @return float Total.
-	 */
 	protected static function cart_total( array $mode ): float {
 		$total = 0.0;
 		$tax   = 0.0;
@@ -380,13 +217,6 @@ class Sources {
 		return $total;
 	}
 
-	/**
-	 * An item's unit price — the table's "Price" column.
-	 *
-	 * @param array $item Renderable item.
-	 * @param array $mode From tax_mode().
-	 * @return float|null Price, or null without a positive quantity.
-	 */
 	protected static function unit_price( array $item, array $mode ): ?float {
 		$quantity = (int) $item['quantity'];
 
@@ -397,24 +227,6 @@ class Sources {
 		return self::line_amount( $item, $mode['tested_tax'] ) / $quantity;
 	}
 
-	/**
-	 * A line's amount exactly as Tyche's cart table derives it.
-	 *
-	 * The banner sits next to that table in the same email, so its numbers
-	 * must be the table's. Tyche computes them from the abandonment-time
-	 * line fields WooCommerce stored with the cart — never the live
-	 * product price, which may have changed since or leave out a discount
-	 * that was applied — and which fields count depends on the store's tax
-	 * settings. This mirrors that arithmetic (the cron's item loop, the
-	 * "Line Subtotal" column).
-	 *
-	 * @param array  $item       Renderable item.
-	 * @param string $tested_tax Line-tax field deciding whether the stored
-	 *                           subtotal (pre-discount) plus its tax stands
-	 *                           in for the line — '' when the stored
-	 *                           after-discount total always does.
-	 * @return float
-	 */
 	protected static function line_amount( array $item, string $tested_tax ): float {
 		$line_total    = (float) $item['line_total'];
 		$line_subtotal = (float) $item['line_subtotal'];
@@ -428,21 +240,11 @@ class Sources {
 			: $line_total;
 	}
 
-	/**
-	 * How the store's tax settings make Tyche's cart table read the stored
-	 * line fields.
-	 *
-	 * `tested_tax` is line_amount()'s deciding field; `tax_row` is whether
-	 * the table adds the lines' tax on top as a "Tax:" row of its own.
-	 *
-	 * @return array{tested_tax: string, tax_row: bool}
-	 */
 	protected static function tax_mode(): array {
 		$prices_include_tax = (string) get_option( 'woocommerce_prices_include_tax', '' );
 		$taxed              = 'yes' === get_option( 'woocommerce_calc_taxes', '' );
 
 		if ( 'no' === $prices_include_tax && $taxed ) {
-			// Tax-exclusive prices: a line shows its after-discount total, tax is a row of its own.
 			return array(
 				'tested_tax' => '',
 				// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Tyche's own filter, applied under its name
@@ -450,21 +252,12 @@ class Sources {
 			);
 		}
 
-		// Tax-inclusive prices are keyed on the line's tax; with taxes off,
-		// on the tax stored against the pre-discount subtotal.
 		return array(
 			'tested_tax' => ( 'yes' === $prices_include_tax && $taxed ) ? 'line_tax' : 'line_subtotal_tax',
 			'tax_row'    => false,
 		);
 	}
 
-	/**
-	 * Resolves an item's product data (variation first, parent fallback —
-	 * the parent is what Tyche's own table renders).
-	 *
-	 * @param array|null $item Cart item.
-	 * @return array {title, image, sku} — empty when unresolvable.
-	 */
 	protected static function product( ?array $item ): array {
 		if ( null === $item || ! function_exists( 'wc_get_product' ) ) {
 			return array();
@@ -487,8 +280,6 @@ class Sources {
 
 		$image = $product->get_image_id() ? wp_get_attachment_image_url( $product->get_image_id(), 'large' ) : '';
 
-		// A variation without its own photo shows the parent product's —
-		// the same image Tyche's cart table renders for the line.
 		if ( '' === $image && $product->get_parent_id() ) {
 			$parent = wc_get_product( $product->get_parent_id() );
 

@@ -49,9 +49,7 @@ class FeatureFlags {
 	 */
 	public const OG_DEFAULT = 8;
 
-	/**
-	 * A banner is assigned to Abandoned Cart Lite (Tyche).
-	 */
+	/** Abandoned Cart Lite banner assignment. */
 	public const WCAP = 16;
 
 	/**
