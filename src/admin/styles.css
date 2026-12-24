@@ -86,3 +86,25 @@
   --color-gray-900: #0f172a;
   --color-gray-950: #020617;
 }
+
+/* Dropdown chevron for `appearance-none` <select>s: the native arrow is
+   removed, so draw one that matches the design system (gray-400 stroke,
+   same geometry as the ComboboxTrigger chevron). Unlayered on purpose —
+   its `!important` padding must beat the templates' `px-5!` shorthand
+   (important + unlayered wins over important + layered). */
+.ogd-select-chevron {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-position: right 1rem center;
+  background-repeat: no-repeat;
+  background-size: 1rem;
+  padding-inline-end: 2.75rem !important;
+}
+
+/* Loading spinners: slow down instead of stopping under reduced motion,
+   so the busy state stays visible (motion guidance: adjust parameters
+   rather than cancel when the animation still communicates something). */
+@media (prefers-reduced-motion: reduce) {
+  .ogd\:animate-spin {
+    animation-duration: 3s;
+  }
+}

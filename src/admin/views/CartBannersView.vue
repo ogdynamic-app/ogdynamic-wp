@@ -200,7 +200,7 @@ onMounted(() => {
         :key="item"
         class="ogd:rounded-[20px] ogd:border ogd:border-gray-100 ogd:bg-white ogd:p-5"
       >
-        <div class="ogd:animate-pulse">
+        <div class="ogd:motion-safe:animate-pulse">
           <div class="ogd:h-4 ogd:w-36 ogd:rounded-md ogd:bg-gray-100"></div>
           <div class="ogd:mt-2 ogd:h-3 ogd:w-48 ogd:rounded-md ogd:bg-gray-100"></div>
         </div>
@@ -208,6 +208,9 @@ onMounted(() => {
     </div>
 
     <template v-else>
+      <!-- Polite live region: the v-if box below is shown, not changed. -->
+      <span class="ogd:sr-only" role="status">{{ api.error.value }}</span>
+
       <div
         v-if="api.error.value"
         class="ogd:mt-5 ogd:rounded-[14px] ogd:border ogd:border-destructive/25 ogd:bg-destructive/5 ogd:px-3.5 ogd:py-3 ogd:text-destructive"

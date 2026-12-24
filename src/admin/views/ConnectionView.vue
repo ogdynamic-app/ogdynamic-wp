@@ -100,6 +100,9 @@ async function disconnect() {
         {{ connection.loading.value ? "Starting connection..." : "Connect ogdynamic" }}
       </AppButton>
 
+      <!-- Polite live region: the v-if box below is shown, not changed. -->
+      <span class="ogd:sr-only" role="status">{{ connection.error.value }}</span>
+
       <div
         v-if="connection.error.value"
         class="ogd:mt-4 ogd:rounded-[14px] ogd:border ogd:border-destructive/25 ogd:bg-destructive/5 ogd:px-3.5 ogd:py-3 ogd:text-destructive"

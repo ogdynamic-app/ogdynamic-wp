@@ -241,10 +241,10 @@ async function saveWcapAssignment() {
   <DialogRoot v-model:open="open">
     <DialogPortal>
       <DialogOverlay
-        class="ogd:fixed ogd:inset-0 ogd:z-99990 ogd:bg-gray-900/40 backdrop-filter:ogd:backdrop-blur-[2px] ogd:data-[state=open]:animate-overlay-in ogd:data-[state=closed]:animate-overlay-out"
+        class="ogd:fixed ogd:inset-0 ogd:z-99990 ogd:bg-gray-900/40 backdrop-filter:ogd:backdrop-blur-[2px] ogd:motion-safe:data-[state=open]:animate-overlay-in ogd:motion-safe:data-[state=closed]:animate-overlay-out"
       />
       <DialogContent
-        class="ogd:fixed ogd:top-1/2 ogd:left-1/2 ogd:z-99995 ogd:max-h-[85vh] ogd:w-full ogd:max-w-lg ogd:-translate-x-1/2 ogd:-translate-y-1/2 ogd:overflow-y-auto ogd:rounded-[20px] ogd:border! ogd:border-gray-100! ogd:bg-white ogd:p-6 ogd:shadow-xl ogd:data-[state=open]:animate-dialog-in ogd:data-[state=closed]:animate-dialog-out focus:ogd:outline-none"
+        class="ogd:fixed ogd:top-1/2 ogd:left-1/2 ogd:z-99995 ogd:max-h-[85vh] ogd:w-full ogd:max-w-lg ogd:-translate-x-1/2 ogd:-translate-y-1/2 ogd:overflow-y-auto ogd:rounded-[20px] ogd:border! ogd:border-gray-100! ogd:bg-white ogd:p-6 ogd:shadow-xl ogd:motion-safe:data-[state=open]:animate-dialog-in ogd:motion-safe:data-[state=closed]:animate-dialog-out focus:ogd:outline-none"
       >
         <!-- FunnelKit mode: banner-specific merge tag + steps. -->
         <template v-if="mode === INTEGRATION_SLUG_FUNNELKIT">
@@ -256,6 +256,7 @@ async function saveWcapAssignment() {
               alt=""
               class="ogd:size-10"
               aria-hidden="true"
+              fetchpriority="low"
             />
             Use in FunnelKit Automations
           </DialogTitle>
@@ -321,6 +322,7 @@ async function saveWcapAssignment() {
               alt=""
               class="ogd:size-10"
               aria-hidden="true"
+              fetchpriority="low"
             />
             Use in CartBounty
           </DialogTitle>
@@ -343,7 +345,7 @@ async function saveWcapAssignment() {
                 <select
                   id="ogd-cartbounty-email"
                   v-model="emailId"
-                  class="ogd:w-full ogd:appearance-none ogd:rounded-full! ogd:border ogd:border-gray-200! ogd:bg-gray-50 ogd:px-5! ogd:py-2.5 ogd:text-[13.5px]! ogd:text-gray-900! ogd:outline-none! ogd:transition ogd:focus:border-primary! ogd:focus:bg-white! ogd:focus:shadow-[0_0_0_3px_rgba(99,91,255,0.12)]"
+                  class="ogd-select-chevron ogd:w-full ogd:appearance-none ogd:rounded-full! ogd:border ogd:border-gray-200! ogd:bg-gray-50 ogd:px-5! ogd:py-2.5 ogd:text-[13.5px]! ogd:text-gray-900! ogd:outline-none! ogd:transition ogd:focus:border-primary! ogd:focus:bg-white! ogd:focus:shadow-[0_0_0_3px_rgba(99,91,255,0.12)]"
                 >
                   <option
                     v-for="option in emailOptions"
@@ -365,7 +367,7 @@ async function saveWcapAssignment() {
                 <select
                   id="ogd-cartbounty-placement"
                   v-model="placement"
-                  class="ogd:w-full ogd:appearance-none ogd:rounded-full! ogd:border ogd:border-gray-200! ogd:bg-gray-50 ogd:px-5! ogd:py-2.5 ogd:text-[13.5px]! ogd:text-gray-900! ogd:outline-none! ogd:transition ogd:focus:border-primary! ogd:focus:bg-white! ogd:focus:shadow-[0_0_0_3px_rgba(99,91,255,0.12)]"
+                  class="ogd-select-chevron ogd:w-full ogd:appearance-none ogd:rounded-full! ogd:border ogd:border-gray-200! ogd:bg-gray-50 ogd:px-5! ogd:py-2.5 ogd:text-[13.5px]! ogd:text-gray-900! ogd:outline-none! ogd:transition ogd:focus:border-primary! ogd:focus:bg-white! ogd:focus:shadow-[0_0_0_3px_rgba(99,91,255,0.12)]"
                   :disabled="!emailId"
                 >
                   <option
@@ -384,6 +386,11 @@ async function saveWcapAssignment() {
             >
               {{ assignmentNote }}
             </p>
+
+            <!-- Always-mounted polite live region: the v-if box below is
+                 shown rather than changed, which assistive tech announces
+                 unreliably — the text *change* here is what gets spoken. -->
+            <span class="ogd:sr-only" role="status">{{ api.error.value }}</span>
 
             <div
               v-if="api.error.value"
@@ -431,6 +438,7 @@ async function saveWcapAssignment() {
               alt=""
               class="ogd:size-10"
               aria-hidden="true"
+              fetchpriority="low"
             />
             Use in Abandoned Cart Lite
           </DialogTitle>
@@ -452,7 +460,7 @@ async function saveWcapAssignment() {
               <select
                 id="ogd-wcap-position"
                 v-model="wcapPosition"
-                class="ogd:w-full ogd:appearance-none ogd:rounded-full! ogd:border ogd:border-gray-200! ogd:bg-gray-50 ogd:px-5! ogd:py-2.5 ogd:text-[13.5px]! ogd:text-gray-900! ogd:outline-none! ogd:transition ogd:focus:border-primary! ogd:focus:bg-white! ogd:focus:shadow-[0_0_0_3px_rgba(99,91,255,0.12)]"
+                class="ogd-select-chevron ogd:w-full ogd:appearance-none ogd:rounded-full! ogd:border ogd:border-gray-200! ogd:bg-gray-50 ogd:px-5! ogd:py-2.5 ogd:text-[13.5px]! ogd:text-gray-900! ogd:outline-none! ogd:transition ogd:focus:border-primary! ogd:focus:bg-white! ogd:focus:shadow-[0_0_0_3px_rgba(99,91,255,0.12)]"
               >
                 <option
                   v-for="option in wcapOptions"
@@ -469,6 +477,10 @@ async function saveWcapAssignment() {
             >
               {{ wcapNote }}
             </p>
+
+            <!-- Always-mounted polite live region — see the CartBounty
+                 mode's error region for why. -->
+            <span class="ogd:sr-only" role="status">{{ api.error.value }}</span>
 
             <div
               v-if="api.error.value"
@@ -508,7 +520,7 @@ async function saveWcapAssignment() {
         </template>
 
         <DialogClose
-          class="ogd:absolute ogd:top-5 ogd:right-5 ogd:flex ogd:size-7 ogd:cursor-pointer ogd:items-center ogd:justify-center ogd:rounded-full ogd:text-gray-400 ogd:transition hover:ogd:bg-gray-50 hover:ogd:text-gray-600 focus:ogd:outline-none"
+          class="ogd:absolute ogd:top-5 ogd:right-5 ogd:flex ogd:size-7 ogd:cursor-pointer ogd:items-center ogd:justify-center ogd:rounded-full ogd:text-gray-400 ogd:transition hover:ogd:bg-gray-50 hover:ogd:text-gray-600 focus:ogd:outline-none focus-visible:ogd:shadow-[0_0_0_3px_rgba(99,91,255,0.35)]"
           aria-label="Close"
         >
           <svg
