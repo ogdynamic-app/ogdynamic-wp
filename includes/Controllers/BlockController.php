@@ -268,9 +268,10 @@ class BlockController {
 			return $payload;
 		}
 
-		$canvas = $payload['data'] ?? null;
+		// Single resources come back unwrapped — no `data` envelope.
+		$canvas = $payload;
 
-		if ( ! is_array( $canvas ) ) {
+		if ( ! isset( $canvas['id'] ) ) {
 			return new WP_Error( 'ogd_canvas_invalid', __( 'Unexpected response from ogdynamic.', 'ogdynamic' ), array( 'status' => 502 ) );
 		}
 
