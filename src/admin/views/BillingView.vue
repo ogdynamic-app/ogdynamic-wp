@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { onMounted, ref } from "vue";
 import { useOgdCloudApi } from "../composables/useOgdCloudApi";
 import AppButton from "../components/AppButton.vue";
 import type { BillingPlan, BillingResponse } from "../types";
@@ -23,10 +23,24 @@ async function loadBilling() {
   }
 }
 
-const statusLabel = computed(() => {
-  const status = plan.value?.status ?? "";
-  return status.charAt(0).toUpperCase() + status.slice(1);
-});
+/** Human labels for the API's snake_case subscription statuses. */
+const STATUS_LABELS: Record<string, string> = {
+  active: "Active",
+  trialing: "Trialing",
+  past_due: "Past due",
+  scheduled_cancel: "Scheduled to cancel",
+  canceled: "Canceled",
+  unpaid: "Unpaid",
+  incomplete: "Incomplete",
+  paused: "Paused",
+};
+
+function statusLabel(status: string): string {
+  return (
+    STATUS_LABELS[status] ??
+    status.replace(/_/g, " ").replace(/^./, (char) => char.toUpperCase())
+  );
+}
 
 /** Prices arrive in minor units (4900 = $49.00). */
 function formatPrice(price: number, currency: string): string {
@@ -124,7 +138,7 @@ onMounted(loadBilling);
               : 'ogd:border-warning/20 ogd:bg-warning-soft ogd:text-warning'
           "
         >
-          {{ statusLabel }}
+          {{ statusLabel(plan.status) }}
         </span>
 
         <h2
