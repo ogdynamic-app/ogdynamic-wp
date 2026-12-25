@@ -41,9 +41,11 @@ export function imageTypeLabel(type: number): string {
 /**
  * One row of `GET v1/images` — a canvas, slideshow, or rule set. The row's
  * `id` is the pointed-at object's own id, so it renders as-is on the CDN
- * (`/c/`, `/g/`, `/r/` per type). `imageable` carries the type-specific
- * card data: canvases add `width`/`height`/`status`, slideshows add
- * `canvas_id`/`loop_count`, rule sets add their own `name`.
+ * (`/c/`, `/g/`, `/r/` per type). `imageable` — the pointed-at item's light
+ * card — is opt-in: rows carry it only when the listing is requested with
+ * `include=imageable` (otherwise rows hold just `id`, `type`, `name`). The
+ * card is type-specific: canvases add `width`/`height`/`status`, slideshows
+ * add `canvas_id`/`loop_count`, rule sets add their own `name`.
  */
 export type OgdImageRow = {
   id: string;
@@ -63,9 +65,9 @@ export type OgdImageRow = {
 };
 
 /**
- * One mappable field from `GET v1/images/{id}/fields` — `text`, `image`,
- * or `param` (a rule-set condition key). Slideshow fields add `frames`:
- * the 1-based frame positions carrying the field.
+ * One mappable field — `text`, `image`, or `param` (a rule-set condition
+ * key, which only the rule-set contract carries). Slideshow fields add
+ * `frames`: the 1-based frame positions carrying the field.
  */
 export type OgdImageField = {
   field: string;
@@ -73,6 +75,24 @@ export type OgdImageField = {
   type: string;
   default: string | null;
   frames?: number[];
+};
+
+/**
+ * The field contract of `GET v1/rule-sets/{id}/fields`, told per outcome.
+ * A rule set serves a different image per request, so its fields are not
+ * one flat union: rules come first in priority order, each carrying the URL
+ * params its conditions match on and its target's own dynamic fields, then
+ * the default target — `null` while the default is still a draft.
+ */
+export type OgdRuleSetFields = {
+  rules: Array<{
+    id: string;
+    /** URL query params the rule's conditions read (context ones read none). */
+    params: string[];
+    target: { type: string; id: string };
+    fields: OgdImageField[];
+  }>;
+  default: { target: { type: string; id: string }; fields: OgdImageField[] } | null;
 };
 
 export type PostTypeOption = {

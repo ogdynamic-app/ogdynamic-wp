@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Clearing a banner's integration assignment through the REST API: a `null` `cartbounty`/`wcap` body param was rejected with HTTP 400 — core's injected `rest_parse_request_arg` runs schema validation inside the sanitize step and refuses `null` against `type: object` before any custom validator runs. The assignment args no longer declare a type; the custom validate callbacks own the whole shape check
+- The cart banner editor keeping the previous banner's form when the route's id changes: Vue Router reuses the view across `/cart-banners/{id}` navigations, so moving from one banner to another (or to an id with no banner) left the old form editable — and saving it would have written that banner's data under the new id. The editor now reloads the banner whenever the id changes and blanks the form for a fresh create or an unknown id
 
 ## [0.6.0] - 2026-11-21
 

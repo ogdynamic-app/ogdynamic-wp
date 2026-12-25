@@ -8,6 +8,7 @@ import type {
   CartBannersPayload,
   OgdImageField,
   OgdImageRow,
+  OgdRuleSetFields,
 } from "../types";
 import {
   IMAGE_TYPE_CANVAS,
@@ -267,6 +268,25 @@ watch(
   },
 );
 
+/** Blanks the form back to the fresh-create state (router reuse on id change). */
+function resetForm() {
+  bannerExists.value = false;
+  success.value = "";
+  formPayload.name = "";
+  formPayload.image_id = "";
+  formPayload.image_type = IMAGE_TYPE_CANVAS;
+  formPayload.image_name = "";
+  formPayload.width = 0;
+  formPayload.height = 0;
+  formPayload.link_mode = "recovery";
+  formPayload.link_url = "";
+  formPayload.display_width = 600;
+  formPayload.margin_top = "0";
+  formPayload.margin_bottom = "0";
+  formPayload.border_radius = "0";
+  formPayload.map = [];
+}
+
 async function loadBanner() {
   const payload = await wordpressApi.request<CartBannersPayload>(
     "cart-banners",
@@ -283,6 +303,10 @@ async function loadBanner() {
   );
 
   if (!banner) {
+    // Blank the form — a stale previous banner must never stay editable
+    // under an id with no record (saving it would overwrite whatever
+    // banner that id does hold).
+    resetForm();
     bannerExists.value = false;
     return;
   }
@@ -309,6 +333,23 @@ async function loadBanner() {
   }
 }
 
+// The router reuses this component when only the id segment changes — the
+// post-create replace and any id-to-id navigation. Reload the banner (or
+// blank the form for a fresh create) so the view never shows the previous
+// banner's data.
+watch(bannerId, async (id) => {
+  if (id === "new") {
+    resetForm();
+    return;
+  }
+
+  try {
+    await loadBanner();
+  } catch {
+    // Error handled by the API error state.
+  }
+});
+
 async function loadImages() {
   imageListFailed.value = false;
   // Drop the stale cursor while refetching so a concurrent load-more
@@ -318,8 +359,11 @@ async function loadImages() {
   imagesLoading.value = true;
 
   try {
+    // `imageable` is opt-in on the listing — without the include the rows
+    // carry only id/type/name, and the picker loses canvas dimensions and
+    // the private badge.
     const payload = await cloudApi.request<CursorPage<OgdImageRow>>(
-      "v1/images",
+      "v1/images?include=imageable",
     );
     images.value = Array.isArray(payload.data) ? payload.data : [];
     nextCursor.value = readCursor(payload);
@@ -342,7 +386,7 @@ async function loadMoreImages() {
 
   try {
     const payload = await cloudApi.request<CursorPage<OgdImageRow>>(
-      `v1/images?cursor=${encodeURIComponent(nextCursor.value)}`,
+      `v1/images?include=imageable&cursor=${encodeURIComponent(nextCursor.value)}`,
     );
     const items = Array.isArray(payload.data) ? payload.data : [];
     const known = new Set(images.value.map((item) => item.id));
@@ -389,6 +433,48 @@ function applyImageMeta(imageId: string) {
     image.type === IMAGE_TYPE_CANVAS ? image.imageable?.height ?? 0 : 0;
 }
 
+/**
+ * Flattens the rule set's per-outcome contract into one mappable field
+ * list: every rule's condition params (as `param` fields) followed by its
+ * target's dynamic fields — rules in priority order — then the default
+ * target's fields. Deduped by query key: the render URL carries one value
+ * per key no matter which outcome serves the request, so a key set once
+ * reaches the params and fields of whichever outcome matches.
+ */
+function flattenRuleSetFields(data?: OgdRuleSetFields): OgdImageField[] {
+  if (!data) {
+    return [];
+  }
+
+  const fields: OgdImageField[] = [];
+  const seen = new Set<string>();
+
+  const add = (field: OgdImageField) => {
+    if (seen.has(field.field)) {
+      return;
+    }
+
+    seen.add(field.field);
+    fields.push(field);
+  };
+
+  for (const rule of data.rules ?? []) {
+    for (const param of rule.params ?? []) {
+      add({ field: param, name: param, type: "param", default: null });
+    }
+
+    for (const field of rule.fields ?? []) {
+      add(field);
+    }
+  }
+
+  for (const field of data.default?.fields ?? []) {
+    add(field);
+  }
+
+  return fields;
+}
+
 async function loadSelectedImage(imageId: string) {
   const seq = ++imageRequestSeq;
   fieldsError.value = "";
@@ -405,18 +491,37 @@ async function loadSelectedImage(imageId: string) {
   fieldsLoading.value = true;
 
   try {
-    // The fields payload nests the field list under `data` — every image
-    // type answers here: canvas layers, slideshow frames' union, and rule
-    // set params + targets.
-    const payload = await cloudApi.request<{ data?: OgdImageField[] }>(
-      `v1/images/${imageId}/fields`,
-    );
+    // Fields live on per-type endpoints. The selected row carries the type;
+    // a saved banner pointing past the paged list falls back to its stored
+    // type.
+    const imageType = selectedImage.value?.type ?? formPayload.image_type;
+    let nextFields: OgdImageField[];
+
+    if (imageType === IMAGE_TYPE_RULE_SET) {
+      const payload = await cloudApi.request<{ data?: OgdRuleSetFields }>(
+        `v1/rule-sets/${imageId}/fields`,
+      );
+
+      nextFields = flattenRuleSetFields(payload.data);
+    } else {
+      // Canvas layers and the slideshow frames' union both answer a flat
+      // field list nested under `data`.
+      const path =
+        imageType === IMAGE_TYPE_SLIDESHOW
+          ? `v1/slideshows/${imageId}/fields`
+          : `v1/canvases/${imageId}/fields`;
+      const payload = await cloudApi.request<{ data?: OgdImageField[] }>(
+        path,
+      );
+
+      nextFields = Array.isArray(payload.data) ? payload.data : [];
+    }
 
     if (seq !== imageRequestSeq) {
       return;
     }
 
-    imageFields.value = Array.isArray(payload.data) ? payload.data : [];
+    imageFields.value = nextFields;
     applyImageMeta(imageId);
     syncFieldMap();
   } catch {
