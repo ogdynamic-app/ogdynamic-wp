@@ -42,8 +42,6 @@ class BlockController {
 		'image/gif'  => 'gif',
 	);
 
-	private const FORMATS = array( 'png', 'webp', 'jpeg' );
-
 	public static function init(): void {
 		register_rest_route(
 			RestController::NAMESPACE,
@@ -230,12 +228,6 @@ class BlockController {
 						'default'           => '',
 						'sanitize_callback' => 'sanitize_text_field',
 					),
-					'format'       => array(
-						'required'          => false,
-						'type'              => 'string',
-						'default'           => 'png',
-						'validate_callback' => array( self::class, 'validate_format' ),
-					),
 				),
 			)
 		);
@@ -400,11 +392,6 @@ class BlockController {
 		$params  = is_array( $params ) ? $params : array();
 		$post_id = (int) $request->get_param( 'post_id' );
 		$alt     = (string) $request->get_param( 'alt' );
-		$format  = (string) $request->get_param( 'format' );
-
-		if ( ! in_array( $format, self::FORMATS, true ) ) {
-			$format = 'png';
-		}
 
 		$image_id = (string) $request->get_param( 'image_id' );
 
@@ -451,14 +438,6 @@ class BlockController {
 		ksort( $query_params );
 
 		$query = http_build_query( $query_params );
-
-		// Slideshows always serve their animated GIF; formats apply to canvas
-		// targets (canvas type and the canvas targets of a rule set). Use the
-		// reserved `_format` key: WordPress's HTTP client percent-encodes the
-		// brackets in `config[format]`, which the render service then ignores.
-		if ( self::IMAGE_TYPE_SLIDESHOW !== $image_type && 'png' !== $format ) {
-			$query .= ( '' === $query ? '' : '&' ) . '_format=' . rawurlencode( $format );
-		}
 
 		$revision = (string) $image['revision'];
 
@@ -601,10 +580,6 @@ class BlockController {
 
 	public static function validate_variant_slug( $value ): bool {
 		return '' === $value || ( is_string( $value ) && 1 === preg_match( '/^[a-z0-9](?:[a-z0-9_-]{0,28}[a-z0-9])?$/', $value ) );
-	}
-
-	public static function validate_format( $value ): bool {
-		return is_string( $value ) && in_array( $value, self::FORMATS, true );
 	}
 
 	public static function validate_params( $value ): bool {

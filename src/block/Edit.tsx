@@ -13,7 +13,6 @@ import {
   Notice,
   PanelBody,
   Placeholder,
-  SelectControl,
   Spinner,
   TextControl,
 } from "@wordpress/components";
@@ -26,7 +25,7 @@ import {
   loadMoreImages,
   subscribeToImageList,
 } from "./api";
-import { buildQuery, cleanParams, normalizeSavedQuery, renderUrl } from "./query";
+import { buildQuery, cleanParams, renderUrl } from "./query";
 import {
   IMAGE_TYPE_CANVAS,
   IMAGE_TYPE_RULE_SET,
@@ -43,12 +42,6 @@ const config = window.ogdynamicBlock ?? {
   connected: false,
   settingsUrl: "",
 };
-
-const formatOptions: { label: string; value: string }[] = [
-  { label: "PNG", value: "png" },
-  { label: "WebP", value: "webp" },
-  { label: "JPEG", value: "jpeg" },
-];
 
 function currentPostId(): number {
   const editor = select("core/editor") as
@@ -285,7 +278,6 @@ export default function Edit({
     savedQuery,
     width,
     height,
-    format,
   } = attributes;
 
   const imageType = Number(attributes.imageType) || IMAGE_TYPE_CANVAS;
@@ -476,23 +468,15 @@ export default function Edit({
     () =>
       canvasId === ""
         ? ""
-        : renderUrl(
-            config.cdnUrl,
-            canvasId,
-            params,
-            format,
-            imageType,
-            variantSlug,
-          ),
-    [canvasId, format, imageType, params, variantSlug],
+        : renderUrl(config.cdnUrl, canvasId, params, imageType, variantSlug),
+    [canvasId, imageType, params, variantSlug],
   );
 
   const currentQuery = useMemo(
-    () => buildQuery(params, format, imageType, variantSlug),
-    [format, imageType, params, variantSlug],
+    () => buildQuery(params, imageType, variantSlug),
+    [imageType, params, variantSlug],
   );
-  const isSaved =
-    attachmentId > 0 && normalizeSavedQuery(savedQuery) === currentQuery;
+  const isSaved = attachmentId > 0 && savedQuery === currentQuery;
   const previewLoading =
     previewUrl !== "" && loadedUrl !== previewUrl && failedUrl !== previewUrl;
   const previewFailed = previewUrl !== "" && failedUrl === previewUrl;
@@ -662,10 +646,10 @@ export default function Edit({
   function commit(next: BlockParams) {
     const cleaned = cleanParams(next);
 
-    // Compare like-for-like: currentQuery includes the format/design, so
-    // the candidate query must too — otherwise a no-op blur with a non-PNG
-    // format or variant always looks changed and writes spurious attrs.
-    if (buildQuery(cleaned, format, imageType, variantSlug) !== currentQuery) {
+    // Compare like-for-like: currentQuery includes the design, so the
+    // candidate query must too — otherwise a no-op blur with a variant
+    // always looks changed and writes spurious attrs.
+    if (buildQuery(cleaned, imageType, variantSlug) !== currentQuery) {
       setAttributes({ params: cleaned });
     }
   }
@@ -684,7 +668,7 @@ export default function Edit({
   async function save() {
     // Include anything still focused/typed so the saved image matches the inputs.
     const next = cleanParams(drafts);
-    const nextQuery = buildQuery(next, format, imageType, variantSlug);
+    const nextQuery = buildQuery(next, imageType, variantSlug);
     const activeVariantId =
       imageType === IMAGE_TYPE_CANVAS
         ? variantId || selectedVariant?.id || ""
@@ -707,7 +691,6 @@ export default function Edit({
         params: next,
         postId: currentPostId(),
         alt,
-        format,
       });
 
       setAttributes({
@@ -852,22 +835,6 @@ export default function Edit({
 
         {canvasId !== "" && (
           <PanelBody title={__("Output", "ogdynamic")} initialOpen>
-            {imageType === IMAGE_TYPE_SLIDESHOW ? (
-              <p className="ogd-block__hint">
-                {__(
-                  "Slideshows always render as an animated GIF.",
-                  "ogdynamic",
-                )}
-              </p>
-            ) : (
-              <SelectControl
-                __nextHasNoMarginBottom
-                label={__("Image format", "ogdynamic")}
-                value={format}
-                onChange={(next: string) => setAttributes({ format: next })}
-                options={formatOptions}
-              />
-            )}
             <TextControl
               __nextHasNoMarginBottom
               label={__("Alt text", "ogdynamic")}
