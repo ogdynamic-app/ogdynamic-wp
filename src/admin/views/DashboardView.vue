@@ -77,24 +77,6 @@ onMounted(loadAccount);
             v-if="isConnected"
             class="ogd:flex ogd:shrink-0 ogd:flex-wrap ogd:justify-end ogd:gap-2.5 max-[720px]:ogd:w-full max-[720px]:ogd:justify-start"
           >
-            <AppButton size="lg" to="/templates">
-              <svg
-                class="ogd:size-4"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <rect width="18" height="14" x="3" y="5" rx="2" />
-                <path d="m3 15 4.5-4.5a2 2 0 0 1 2.8 0L15 15" />
-                <path d="m14 14 1.5-1.5a2 2 0 0 1 2.8 0L21 15" />
-                <circle cx="16" cy="9" r="1" />
-              </svg>
-              Manage Open Graph Templates
-            </AppButton>
             <AppButton variant="secondary" size="lg" to="/connection">
               <svg
                 class="ogd:size-4"
