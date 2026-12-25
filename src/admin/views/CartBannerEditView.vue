@@ -6,6 +6,7 @@ import type {
   CartBanner,
   CartBannerSource,
   CartBannersPayload,
+  OgdCanvasVariant,
   OgdImageField,
   OgdImageRow,
   OgdRuleSetFields,
@@ -76,6 +77,10 @@ const formPayload = reactive<{
   image_id: string;
   image_type: number;
   image_name: string;
+  /** Canvas variant: its canvas id (for the fields endpoint). */
+  variant_id: string;
+  /** Canvas variant: its slug (`?_variant={slug}` on the render URL). */
+  variant_slug: string;
   width: number;
   height: number;
   link_mode: string;
@@ -90,6 +95,8 @@ const formPayload = reactive<{
   image_id: "",
   image_type: IMAGE_TYPE_CANVAS,
   image_name: "",
+  variant_id: "",
+  variant_slug: "",
   width: 0,
   height: 0,
   link_mode: "recovery",
@@ -125,11 +132,13 @@ const appUrl = computed(() =>
   window.ogdynamicAdmin.apiUrl.replace(/\/?api\/?$/, ""),
 );
 const createCanvasUrl = computed(() => `${appUrl.value}/canvases/create`);
-const editCanvasUrl = computed(() =>
-  formPayload.image_id
-    ? `${appUrl.value}/canvases/${formPayload.image_id}/edit`
-    : "",
-);
+const editCanvasUrl = computed(() => {
+  // A variant is its own canvas row in the studio — edit the design the
+  // banner actually renders.
+  const canvasId = formPayload.variant_id || formPayload.image_id;
+
+  return canvasId ? `${appUrl.value}/canvases/${canvasId}/edit` : "";
+});
 
 /** The selected image's list row — carries its type, name, and canvas status. */
 const selectedImage = computed(() =>
@@ -176,35 +185,118 @@ const selectorOptions = computed(() => {
     value: string;
     description: string;
     badge?: string;
+    indent?: boolean;
   };
 
-  const options: Option[] = images.value.map((image) => ({
-    label: image.name,
-    value: image.id,
-    description: imageDescription(image),
-    badge:
-      image.type === IMAGE_TYPE_CANVAS &&
-      image.imageable?.status &&
-      image.imageable.status !== "public"
-        ? "Private"
-        : undefined,
-  }));
+  const options: Option[] = [];
+
+  for (const image of images.value) {
+    options.push({
+      label: image.name,
+      value: image.id,
+      description: imageDescription(image),
+      badge:
+        image.type === IMAGE_TYPE_CANVAS &&
+        image.imageable?.status &&
+        image.imageable.status !== "public"
+          ? "Private"
+          : undefined,
+    });
+
+    // A canvas's variant designs nest under it in the same dropdown — one
+    // option per variant, its value the variant's own id (the base canvas
+    // is the option without them).
+    if (image.type !== IMAGE_TYPE_CANVAS) {
+      continue;
+    }
+
+    for (const variant of image.imageable?.variants ?? []) {
+      options.push({
+        label: variant.name,
+        value: variant.id,
+        description: image.name,
+        badge: "Variant",
+        indent: true,
+      });
+    }
+  }
+
+  // The picker's current value: the selected variant's id, or the image's
+  // own id when the base design is used.
+  const selectedValue = formPayload.variant_id || formPayload.image_id;
 
   // A saved banner can point at an image the list has not paged to yet —
   // fall back to the banner's stored name and type so the selector still
   // displays it. Once paging reaches the image, the list entry wins.
-  if (
-    formPayload.image_id &&
-    !options.some((option) => option.value === formPayload.image_id)
-  ) {
+  if (selectedValue && !options.some((option) => option.value === selectedValue)) {
     options.unshift({
       label: formPayload.image_name || "Image",
-      value: formPayload.image_id,
+      value: selectedValue,
       description: imageTypeLabel(formPayload.image_type).toLowerCase(),
     });
   }
 
   return [{ label: "Select your image", value: "" }, ...options];
+});
+
+/** A variant row and the canvas row it belongs to. */
+function findVariant(
+  variantId: string,
+): { base: OgdImageRow; variant: OgdCanvasVariant } | undefined {
+  if (!variantId) {
+    return undefined;
+  }
+
+  for (const image of images.value) {
+    const variant = image.imageable?.variants?.find(
+      (item) => item.id === variantId,
+    );
+
+    if (variant) {
+      return { base: image, variant };
+    }
+  }
+
+  return undefined;
+}
+
+// Picker value: the selected variant's own id, else the image's id. A
+// variant selection stores the base canvas as `image_id` plus the variant's
+// id and slug — the render URL is `/c/{image_id}?_variant={slug}`.
+const imageSelection = computed({
+  get: () => formPayload.variant_id || formPayload.image_id,
+  set: (value: string) => {
+    if (!value) {
+      formPayload.image_id = "";
+      formPayload.variant_id = "";
+      formPayload.variant_slug = "";
+      return;
+    }
+
+    const match = findVariant(value);
+
+    if (match) {
+      const { base, variant } = match;
+
+      formPayload.image_id = base.id;
+      formPayload.image_type = base.type;
+      formPayload.image_name = base.name;
+      formPayload.variant_id = variant.id;
+      formPayload.variant_slug = variant.variant_slug;
+      formPayload.width = base.imageable?.width ?? 0;
+      formPayload.height = base.imageable?.height ?? 0;
+      return;
+    }
+
+    if (images.value.some((image) => image.id === value)) {
+      formPayload.image_id = value;
+      formPayload.variant_id = "";
+      formPayload.variant_slug = "";
+      applyImageMeta(value);
+    }
+    // Any other id (the fallback option of a banner paged past the list)
+    // keeps the record's stored values.
+  },
 });
 
 const sourceOptions = computed(() => [
@@ -223,6 +315,7 @@ const previewUrl = computed(() =>
     ? bannerPreviewUrl({
         image_id: formPayload.image_id,
         image_type: formPayload.image_type,
+        variant_slug: formPayload.variant_slug,
       })
     : "",
 );
@@ -261,10 +354,10 @@ const fieldValue = computed(() => {
 });
 
 watch(
-  () => formPayload.image_id,
-  async (imageId) => {
+  [() => formPayload.image_id, () => formPayload.variant_id],
+  async () => {
     success.value = "";
-    await loadSelectedImage(imageId);
+    await loadSelectedImage();
   },
 );
 
@@ -276,6 +369,8 @@ function resetForm() {
   formPayload.image_id = "";
   formPayload.image_type = IMAGE_TYPE_CANVAS;
   formPayload.image_name = "";
+  formPayload.variant_id = "";
+  formPayload.variant_slug = "";
   formPayload.width = 0;
   formPayload.height = 0;
   formPayload.link_mode = "recovery";
@@ -316,6 +411,8 @@ async function loadBanner() {
   formPayload.image_id = banner.image_id;
   formPayload.image_type = banner.image_type ?? IMAGE_TYPE_CANVAS;
   formPayload.image_name = banner.image_name;
+  formPayload.variant_id = banner.variant_id ?? "";
+  formPayload.variant_slug = banner.variant_slug ?? "";
   formPayload.width = banner.width;
   formPayload.height = banner.height;
   formPayload.display_width = banner.display_width || 600;
@@ -361,14 +458,16 @@ async function loadImages() {
   try {
     // `imageable` is opt-in on the listing — without the include the rows
     // carry only id/type/name, and the picker loses canvas dimensions and
-    // the private badge.
+    // the private badge. `imageable.variants` additionally nests each
+    // canvas's variant designs in its card (and loads the card too).
     const payload = await cloudApi.request<CursorPage<OgdImageRow>>(
-      "v1/images?include=imageable",
+      "v1/images?include=imageable.variants",
     );
     images.value = Array.isArray(payload.data) ? payload.data : [];
     nextCursor.value = readCursor(payload);
     // The banner may have loaded before the list — refresh its meta now.
     applyImageMeta(formPayload.image_id);
+    applyVariantMeta();
   } catch {
     imageListFailed.value = true;
   } finally {
@@ -386,7 +485,7 @@ async function loadMoreImages() {
 
   try {
     const payload = await cloudApi.request<CursorPage<OgdImageRow>>(
-      `v1/images?include=imageable&cursor=${encodeURIComponent(nextCursor.value)}`,
+      `v1/images?include=imageable.variants&cursor=${encodeURIComponent(nextCursor.value)}`,
     );
     const items = Array.isArray(payload.data) ? payload.data : [];
     const known = new Set(images.value.map((item) => item.id));
@@ -398,6 +497,7 @@ async function loadMoreImages() {
 
     // An empty page means the cursor is unreliable — stop paging.
     nextCursor.value = items.length > 0 ? readCursor(payload) : null;
+    applyVariantMeta();
   } catch {
     // Keep the loaded list and cursor; scrolling retries the page.
   } finally {
@@ -431,6 +531,32 @@ function applyImageMeta(imageId: string) {
     image.type === IMAGE_TYPE_CANVAS ? image.imageable?.width ?? 0 : 0;
   formPayload.height =
     image.type === IMAGE_TYPE_CANVAS ? image.imageable?.height ?? 0 : 0;
+}
+
+/**
+ * Re-syncs a saved banner's variant from the loaded rows: resolves a
+ * slug-only record's variant id, and refreshes the slug when the design's
+ * slug was renamed in the studio since the banner was saved — the record's
+ * slug is what the render URL selects, so a rename would otherwise render
+ * the base design.
+ */
+function applyVariantMeta() {
+  if (!formPayload.variant_id && !formPayload.variant_slug) {
+    return;
+  }
+
+  const base = images.value.find((image) => image.id === formPayload.image_id);
+  const variants = base?.imageable?.variants ?? [];
+  const variant =
+    variants.find((item) => item.id === formPayload.variant_id) ??
+    variants.find((item) => item.variant_slug === formPayload.variant_slug);
+
+  if (!variant) {
+    return;
+  }
+
+  formPayload.variant_id = variant.id;
+  formPayload.variant_slug = variant.variant_slug;
 }
 
 /**
@@ -475,9 +601,11 @@ function flattenRuleSetFields(data?: OgdRuleSetFields): OgdImageField[] {
   return fields;
 }
 
-async function loadSelectedImage(imageId: string) {
+async function loadSelectedImage() {
   const seq = ++imageRequestSeq;
   fieldsError.value = "";
+
+  const imageId = formPayload.image_id;
 
   if (!imageId) {
     imageFields.value = [];
@@ -485,6 +613,9 @@ async function loadSelectedImage(imageId: string) {
     formPayload.image_name = "";
     formPayload.width = 0;
     formPayload.height = 0;
+    // Any in-flight request is now stale (seq was bumped above) and must
+    // not own the loading state of the empty selection.
+    fieldsLoading.value = false;
     return;
   }
 
@@ -493,8 +624,10 @@ async function loadSelectedImage(imageId: string) {
   try {
     // Fields live on per-type endpoints. The selected row carries the type;
     // a saved banner pointing past the paged list falls back to its stored
-    // type.
+    // type. A canvas variant answers its own design's layers through the
+    // base canvas's endpoint, selected by the variant's id.
     const imageType = selectedImage.value?.type ?? formPayload.image_type;
+    const variantId = formPayload.variant_id;
     let nextFields: OgdImageField[];
 
     if (imageType === IMAGE_TYPE_RULE_SET) {
@@ -503,6 +636,12 @@ async function loadSelectedImage(imageId: string) {
       );
 
       nextFields = flattenRuleSetFields(payload.data);
+    } else if (imageType === IMAGE_TYPE_CANVAS && variantId) {
+      const payload = await cloudApi.request<{ data?: OgdImageField[] }>(
+        `v1/canvases/${imageId}/fields?variant=${encodeURIComponent(variantId)}`,
+      );
+
+      nextFields = Array.isArray(payload.data) ? payload.data : [];
     } else {
       // Canvas layers and the slideshow frames' union both answer a flat
       // field list nested under `data`.
@@ -525,10 +664,14 @@ async function loadSelectedImage(imageId: string) {
     applyImageMeta(imageId);
     syncFieldMap();
   } catch {
-    // Keep the previously loaded fields; surface the failure in the banner.
-    fieldsError.value = cloudApi.error.value || "Request failed.";
+    if (seq === imageRequestSeq) {
+      // Keep the previously loaded fields; surface the failure in the banner.
+      fieldsError.value = cloudApi.error.value || "Request failed.";
+    }
   } finally {
-    fieldsLoading.value = false;
+    if (seq === imageRequestSeq) {
+      fieldsLoading.value = false;
+    }
   }
 }
 
@@ -633,6 +776,8 @@ async function save() {
     image_id: formPayload.image_id,
     image_type: formPayload.image_type,
     image_name: formPayload.image_name,
+    variant_id: formPayload.variant_id,
+    variant_slug: formPayload.variant_slug,
     width: formPayload.width,
     height: formPayload.height,
     link,
@@ -762,7 +907,7 @@ onMounted(async () => {
           <FormField label="Image" for-id="ogd-banner-image">
             <SearchableSelectInput
               id="ogd-banner-image"
-              v-model="formPayload.image_id"
+              v-model="imageSelection"
               :options="selectorOptions"
               :disabled="imagesLoading || fieldsLoading"
               :has-more="hasMoreImages"

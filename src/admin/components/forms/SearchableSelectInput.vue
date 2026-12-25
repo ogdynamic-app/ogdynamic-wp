@@ -29,6 +29,8 @@ type SelectOption = {
   description?: string;
   /** Pill rendered next to the label (e.g. "Recommended"). */
   badge?: string;
+  /** Renders the row indented beneath the option it belongs to (variants). */
+  indent?: boolean;
 };
 
 const EMPTY_VALUE = "__ogdynamic_empty_value__";
@@ -80,6 +82,7 @@ const comboboxOptions = computed(() => {
     group: option.group,
     description: option.description,
     badge: option.badge,
+    indent: option.indent,
   }));
 });
 
@@ -254,7 +257,8 @@ watch([viewport, () => props.options.length], requestLoadMore, { flush: "post" }
               :key="option.value"
               :value="option.value"
               :text-value="option.label"
-              class="ogd:flex ogd:cursor-pointer ogd:items-center ogd:justify-between ogd:gap-3 ogd:rounded-xl ogd:px-3 ogd:py-2 ogd:text-sm ogd:text-gray-700 ogd:outline-none ogd:transition ogd:data-highlighted:bg-primary-soft ogd:data-highlighted:text-gray-900 ogd:data-[state=checked]:text-gray-900"
+              class="ogd:flex ogd:cursor-pointer ogd:items-center ogd:justify-between ogd:gap-3 ogd:rounded-xl ogd:py-2 ogd:text-sm ogd:text-gray-700 ogd:outline-none ogd:transition ogd:data-highlighted:bg-primary-soft ogd:data-highlighted:text-gray-900 ogd:data-[state=checked]:text-gray-900"
+              :class="option.indent ? 'ogd:pr-3 ogd:pl-9' : 'ogd:px-3'"
             >
               <span class="ogd:flex ogd:min-w-0 ogd:flex-col ogd:gap-0.5">
                 <span class="ogd:flex ogd:items-center ogd:gap-2">

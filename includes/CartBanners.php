@@ -293,6 +293,18 @@ class CartBanners {
 	}
 
 	public static function banner_url( array $banner, array $params ): string {
+		// Canvas, slideshow GIF, or rule set — same flat params, one path
+		// segment per type.
+		$type = (int) ( $banner['image_type'] ?? self::IMAGE_TYPE_CANVAS );
+
+		// A canvas variant is a design inside the base canvas: it rides on
+		// the base's `/c/` URL as `?_variant={slug}` (no selector = the
+		// base's own design).
+		$variant_slug = (string) ( $banner['variant_slug'] ?? '' );
+		if ( self::IMAGE_TYPE_CANVAS === $type && '' !== $variant_slug ) {
+			$params['_variant'] = $variant_slug;
+		}
+
 		$filtered = apply_filters( 'ogdynamic_email_banner_params', $params, $banner );
 
 		if ( is_array( $filtered ) ) {
@@ -301,9 +313,6 @@ class CartBanners {
 
 		$params = self::filter_params( $params );
 
-		// Canvas, slideshow GIF, or rule set — same flat params, one path
-		// segment per type.
-		$type = (int) ( $banner['image_type'] ?? self::IMAGE_TYPE_CANVAS );
 		$path = self::IMAGE_PATHS[ $type ] ?? self::IMAGE_PATHS[ self::IMAGE_TYPE_CANVAS ];
 
 		$url = untrailingslashit( OGDYNAMIC_CDN ) . '/' . $path . '/' . rawurlencode( (string) ( $banner['image_id'] ?? '' ) );

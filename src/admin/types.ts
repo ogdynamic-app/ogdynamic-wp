@@ -39,13 +39,30 @@ export function imageTypeLabel(type: number): string {
 }
 
 /**
+ * One design inside a canvas family: a variant is a canvas row of its own
+ * (filed under the base via `parent_id`), never a separate `images` row.
+ * It renders through the base canvas's URL with `?_variant={variant_slug}`.
+ */
+export type OgdCanvasVariant = {
+  id: string;
+  parent_id: string;
+  name: string;
+  variant_slug: string;
+  width?: number;
+  height?: number;
+  status?: string | null;
+};
+
+/**
  * One row of `GET v1/images` — a canvas, slideshow, or rule set. The row's
  * `id` is the pointed-at object's own id, so it renders as-is on the CDN
  * (`/c/`, `/g/`, `/r/` per type). `imageable` — the pointed-at item's light
  * card — is opt-in: rows carry it only when the listing is requested with
  * `include=imageable` (otherwise rows hold just `id`, `type`, `name`). The
  * card is type-specific: canvases add `width`/`height`/`status`, slideshows
- * add `canvas_id`/`loop_count`, rule sets add their own `name`.
+ * add `canvas_id`/`loop_count`, rule sets add their own `name`. A canvas's
+ * card also carries `variants` when asked for with `include=imageable.variants`
+ * (which loads the card too).
  */
 export type OgdImageRow = {
   id: string;
@@ -61,6 +78,8 @@ export type OgdImageRow = {
     loop_count?: number;
     name?: string;
     updated_at?: string;
+    /** Canvas variants, opt-in via `include=imageable.variants`. */
+    variants?: OgdCanvasVariant[] | null;
   } | null;
 };
 
@@ -148,6 +167,10 @@ export type CartBanner = {
   /** `IMAGE_TYPE_CANVAS` (1), `IMAGE_TYPE_SLIDESHOW` (2), or `IMAGE_TYPE_RULE_SET` (3). */
   image_type: number;
   image_name: string;
+  /** Canvas variants only: the variant canvas id (for the fields endpoint). */
+  variant_id?: string;
+  /** Canvas variants only: the slug rendered as `?_variant={slug}` on `/c/{image_id}`. */
+  variant_slug?: string;
   /** Canvas dimensions only; 0 for slideshows and rule sets. */
   width: number;
   height: number;

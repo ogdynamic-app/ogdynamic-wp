@@ -183,12 +183,22 @@ class CartBannersController {
 
 			$image_type = self::image_type_from_request( $request, $existing );
 
+			$variant_id = $request->has_param( 'variant_id' )
+				? (string) $request->get_param( 'variant_id' )
+				: (string) ( $existing['variant_id'] ?? '' );
+
+			$variant_slug = $request->has_param( 'variant_slug' )
+				? (string) $request->get_param( 'variant_slug' )
+				: (string) ( $existing['variant_slug'] ?? '' );
+
 		return array(
 			'id'            => '',
 			'name'          => mb_substr( $name, 0, 120 ),
 			'image_id'      => sanitize_text_field( (string) $request->get_param( 'image_id' ) ),
 			'image_type'    => $image_type,
 			'image_name'    => mb_substr( sanitize_text_field( (string) $request->get_param( 'image_name' ) ), 0, 200 ),
+			'variant_id'    => $variant_id,
+			'variant_slug'  => $variant_slug,
 			'width'         => absint( $request->get_param( 'width' ) ),
 			'height'        => absint( $request->get_param( 'height' ) ),
 			'link'          => $link,
@@ -264,6 +274,19 @@ class CartBannersController {
 				'required'          => false,
 				'sanitize_callback' => 'sanitize_text_field',
 			),
+			// The variant design a canvas banner renders: its canvas id
+			// (ULID, for the fields endpoint) and its slug (the
+			// `?_variant={slug}` selector). Empty = the base design.
+			'variant_id'    => array(
+				'required'          => false,
+				'validate_callback' => array( self::class, 'validate_variant_id' ),
+				'sanitize_callback' => array( TemplatesController::class, 'sanitize_template_id' ),
+			),
+			'variant_slug'  => array(
+				'required'          => false,
+				'validate_callback' => array( self::class, 'validate_variant_slug' ),
+				'sanitize_callback' => 'sanitize_key',
+			),
 			'width'         => array(
 				'required' => false,
 				'type'     => 'integer',
@@ -325,6 +348,15 @@ class CartBannersController {
 
 	public static function validate_image_type( $value ): bool {
 		return in_array( (int) $value, array( CartBanners::IMAGE_TYPE_CANVAS, CartBanners::IMAGE_TYPE_SLIDESHOW, CartBanners::IMAGE_TYPE_RULE_SET ), true );
+	}
+
+	public static function validate_variant_id( $value ): bool {
+		return '' === $value || TemplatesController::validate_template_id( $value );
+	}
+
+	public static function validate_variant_slug( $value ): bool {
+		// The SaaS's variant slug shape (CanvasRules::VARIANT_SLUG_REGEX).
+		return '' === $value || ( is_string( $value ) && 1 === preg_match( '/^[a-z0-9](?:[a-z0-9_-]{0,28}[a-z0-9])?$/', $value ) );
 	}
 
 	public static function validate_wcap_assignment( $value ): bool {
