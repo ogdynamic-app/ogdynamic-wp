@@ -19,19 +19,23 @@ import {
 } from "@wordpress/components";
 import {
   errorMessage,
-  fetchCanvases,
+  fetchImages,
   generateImage,
-  getCanvasListSnapshot,
-  loadCanvas,
-  loadMoreCanvases,
-  subscribeToCanvasList,
+  getImageListSnapshot,
+  loadImageFields,
+  loadMoreImages,
+  subscribeToImageList,
 } from "./api";
-import { buildQuery, cleanParams, renderUrl } from "./query";
-import type {
-  BlockAttributes,
-  BlockParams,
-  Canvas,
-  CanvasField,
+import { buildQuery, cleanParams, normalizeSavedQuery, renderUrl } from "./query";
+import {
+  IMAGE_TYPE_CANVAS,
+  IMAGE_TYPE_RULE_SET,
+  IMAGE_TYPE_SLIDESHOW,
+  type BlockAttributes,
+  type BlockParams,
+  type OgdCanvasVariant,
+  type OgdImageField,
+  type OgdImageRow,
 } from "./types";
 
 const config = window.ogdynamicBlock ?? {
@@ -55,11 +59,53 @@ function currentPostId(): number {
   return Number.isFinite(id) ? id : 0;
 }
 
-function useCanvasList() {
-  return useSyncExternalStore(subscribeToCanvasList, getCanvasListSnapshot);
+function useImageList() {
+  return useSyncExternalStore(subscribeToImageList, getImageListSnapshot);
 }
 
-// How close to the bottom of the suggestion list the next canvas page
+function imageDescription(image: OgdImageRow): string {
+  if (image.type === IMAGE_TYPE_SLIDESHOW) {
+    return __("Animated GIF", "ogdynamic");
+  }
+
+  if (image.type === IMAGE_TYPE_RULE_SET) {
+    return __("Rule-based image", "ogdynamic");
+  }
+
+  const { width, height } = image.imageable ?? {};
+
+  return width && height ? `${width}×${height}` : __("Canvas", "ogdynamic");
+}
+
+function imageTypeDescription(type: number): string {
+  if (type === IMAGE_TYPE_SLIDESHOW) {
+    return __("Animated GIF", "ogdynamic");
+  }
+
+  if (type === IMAGE_TYPE_RULE_SET) {
+    return __("Rule-based image", "ogdynamic");
+  }
+
+  return __("Canvas", "ogdynamic");
+}
+
+function fieldLabel(field: OgdImageField): string {
+  let label = field.name;
+
+  if (field.type === "image") {
+    label += ` (${__("image URL", "ogdynamic")})`;
+  } else if (field.type === "param") {
+    label += ` (${__("rule param", "ogdynamic")})`;
+  }
+
+  if (field.frames?.length) {
+    label += ` (${__("frames", "ogdynamic")} ${field.frames.join(", ")})`;
+  }
+
+  return label;
+}
+
+// How close to the bottom of the suggestion list the next image page
 // loads, in pixels.
 const LOAD_MORE_THRESHOLD = 40;
 
@@ -67,24 +113,33 @@ const LOAD_MORE_THRESHOLD = 40;
 // short pages can chain before the user reaches for the scrollbar.
 const OPEN_CHECK_DELAY_MS = 300;
 
-type CanvasComboboxProps = {
+type ImageOption = {
   label: string;
   value: string;
-  options: Array<{ label: string; value: string }>;
+  description?: string;
+  badge?: string;
+  indent?: boolean;
+};
+
+type ImageComboboxProps = {
+  label: string;
+  value: string;
+  options: ImageOption[];
   onChange: (id: string) => void;
 };
 
 /**
- * ComboboxControl wired for the paged canvas list: the next cursor page
+ * ComboboxControl wired for the paged image list: the next cursor page
  * loads when the suggestion list is scrolled near its end, or when the
- * open list is too short to scroll at all.
+ * open list is too short to scroll at all. Canvas variants are nested
+ * under their base canvas as indented rows with a Variant badge.
  */
-function CanvasCombobox({
+function ImageCombobox({
   label,
   value,
   options,
   onChange,
-}: CanvasComboboxProps) {
+}: ImageComboboxProps) {
   const wrapperRef = useRef<HTMLDivElement>(null);
   // Preserves the user's scroll position across page appends: captured
   // when a page load triggers, reapplied once the append settles —
@@ -126,7 +181,7 @@ function CanvasCombobox({
         el.scrollHeight - LOAD_MORE_THRESHOLD ||
       el.scrollHeight <= el.clientHeight
     ) {
-      if (loadMoreCanvases()) {
+      if (loadMoreImages()) {
         scrollAnchor.current = { top: el.scrollTop, height: el.scrollHeight };
       }
     }
@@ -183,6 +238,29 @@ function CanvasCombobox({
         label={label}
         value={value}
         options={options}
+        __experimentalRenderItem={({ item }) => {
+          const option = item as ImageOption;
+
+          return (
+            <span
+              className={
+                option.indent
+                  ? "ogd-block__option ogd-block__option--indent"
+                  : "ogd-block__option"
+              }
+            >
+              <span className="ogd-block__option-label">{option.label}</span>
+              {option.badge && (
+                <span className="ogd-block__option-badge">{option.badge}</span>
+              )}
+              {option.description && (
+                <span className="ogd-block__option-description">
+                  {option.description}
+                </span>
+              )}
+            </span>
+          );
+        }}
         onChange={(id) => {
           if (id !== null) {
             onChange(id);
@@ -199,6 +277,7 @@ export default function Edit({
 }: BlockEditProps<BlockAttributes>) {
   const {
     canvasId,
+    canvasName,
     params,
     alt,
     attachmentId,
@@ -209,17 +288,24 @@ export default function Edit({
     format,
   } = attributes;
 
+  const imageType = Number(attributes.imageType) || IMAGE_TYPE_CANVAS;
+  const variantId = attributes.variantId ?? "";
+  const variantSlug = attributes.variantSlug ?? "";
+
   const blockProps = useBlockProps({ className: "ogd-block" });
 
-  // The paged canvas list lives in a shared store so every block
+  // The paged image list lives in a shared store so every block
   // instance in the editor reads (and pages) the same data.
-  const canvasList = useCanvasList();
-  const canvases = canvasList.canvases;
-  const listLoading = canvasList.loading;
-  const listError = canvasList.error ?? "";
+  const imageList = useImageList();
+  const images = imageList.images;
+  const listLoading = imageList.loading;
+  const listError = imageList.error ?? "";
 
-  const [canvas, setCanvas] = useState<Canvas | null>(null);
-  const [canvasError, setCanvasError] = useState("");
+  const [fields, setFields] = useState<OgdImageField[]>([]);
+  const [fieldsLoading, setFieldsLoading] = useState(false);
+  const [fieldsError, setFieldsError] = useState("");
+  const [fieldsRevision, setFieldsRevision] = useState(0);
+  const forceFields = useRef(false);
 
   // Field values being typed. They only reach the block attributes (and so
   // the preview URL) on blur, which avoids a re-render of the image per key.
@@ -233,79 +319,337 @@ export default function Edit({
 
   useEffect(() => {
     if (config.connected) {
-      fetchCanvases();
+      fetchImages();
     }
   }, []);
 
-  useEffect(() => {
-    setCanvas(null);
-    setCanvasError("");
+  const selectedImage = useMemo(
+    () => images.find((image) => image.id === canvasId),
+    [images, canvasId],
+  );
 
-    if (canvasId === "") {
+  const selectedVariant = useMemo(() => {
+    if (
+      imageType !== IMAGE_TYPE_CANVAS ||
+      (variantId === "" && variantSlug === "")
+    ) {
+      return null;
+    }
+
+    const variants = selectedImage?.imageable?.variants ?? [];
+
+    return (
+      variants.find((variant) => variant.id === variantId) ??
+      variants.find((variant) => variant.variant_slug === variantSlug) ??
+      null
+    );
+  }, [imageType, selectedImage, variantId, variantSlug]);
+
+  const resolvedVariantId =
+    imageType === IMAGE_TYPE_CANVAS ? variantId || selectedVariant?.id || "" : "";
+
+  // Keep saved/reopened images in sync with the loaded list metadata: a
+  // renamed variant slug is re-resolved from the family's variants, and a
+  // saved image row refreshes its type/name once paging reaches it.
+  useEffect(() => {
+    if (!canvasId || !selectedImage) {
       return;
     }
 
+    if (
+      selectedImage.type === IMAGE_TYPE_CANVAS &&
+      (variantId !== "" || variantSlug !== "")
+    ) {
+      const variants = selectedImage.imageable?.variants ?? [];
+      const variant =
+        variants.find((item) => item.id === variantId) ??
+        variants.find((item) => item.variant_slug === variantSlug);
+
+      if (!variant) {
+        return;
+      }
+
+      const updates: Partial<BlockAttributes> = {};
+
+      if (variant.id !== variantId) {
+        updates.variantId = variant.id;
+      }
+
+      if (variant.variant_slug !== variantSlug) {
+        updates.variantSlug = variant.variant_slug;
+      }
+
+      if (selectedImage.type !== imageType) {
+        updates.imageType = selectedImage.type;
+      }
+
+      if (selectedImage.name !== canvasName) {
+        updates.canvasName = selectedImage.name;
+      }
+
+      if (Object.keys(updates).length > 0) {
+        setAttributes(updates);
+      }
+
+      return;
+    }
+
+    const updates: Partial<BlockAttributes> = {};
+
+    if (selectedImage.type !== imageType) {
+      updates.imageType = selectedImage.type;
+    }
+
+    if (selectedImage.name !== canvasName) {
+      updates.canvasName = selectedImage.name;
+    }
+
+    if (Object.keys(updates).length > 0) {
+      setAttributes(updates);
+    }
+  }, [
+    canvasId,
+    canvasName,
+    imageType,
+    selectedImage,
+    setAttributes,
+    variantId,
+    variantSlug,
+  ]);
+
+  useEffect(() => {
+    setFields([]);
+    setFieldsError("");
+
+    if (canvasId === "") {
+      setFieldsLoading(false);
+      return undefined;
+    }
+
+    const force = forceFields.current;
+    forceFields.current = false;
     let active = true;
 
-    loadCanvas(canvasId)
-      .then((loaded) => active && setCanvas(loaded))
+    setFieldsLoading(true);
+
+    loadImageFields(
+      {
+        id: canvasId,
+        type: imageType,
+        variantId: resolvedVariantId,
+      },
+      force,
+    )
+      .then((loaded) => {
+        if (active) {
+          setFields(loaded);
+        }
+      })
       .catch((error: unknown) => {
         if (active) {
-          setCanvasError(
-            errorMessage(error, __("This canvas could not be loaded.", "ogdynamic")),
+          setFieldsError(
+            errorMessage(
+              error,
+              __("The image fields could not be loaded.", "ogdynamic"),
+            ),
           );
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setFieldsLoading(false);
         }
       });
 
     return () => {
       active = false;
     };
-  }, [canvasId]);
+  }, [canvasId, fieldsRevision, imageType, resolvedVariantId]);
 
   // Keep the inputs in sync when the attributes change from outside
-  // (undo/redo, canvas switch).
+  // (undo/redo, image switch).
   useEffect(() => {
     setDrafts(params);
   }, [params]);
 
   const previewUrl = useMemo(
-    () => (canvasId === "" ? "" : renderUrl(config.cdnUrl, canvasId, params, format)),
-    [canvasId, params, format],
+    () =>
+      canvasId === ""
+        ? ""
+        : renderUrl(
+            config.cdnUrl,
+            canvasId,
+            params,
+            format,
+            imageType,
+            variantSlug,
+          ),
+    [canvasId, format, imageType, params, variantSlug],
   );
 
-  const currentQuery = useMemo(() => buildQuery(params, format), [params, format]);
-  const isSaved = attachmentId > 0 && savedQuery === currentQuery;
-  const previewLoading = previewUrl !== "" && loadedUrl !== previewUrl && failedUrl !== previewUrl;
+  const currentQuery = useMemo(
+    () => buildQuery(params, format, imageType, variantSlug),
+    [format, imageType, params, variantSlug],
+  );
+  const isSaved =
+    attachmentId > 0 && normalizeSavedQuery(savedQuery) === currentQuery;
+  const previewLoading =
+    previewUrl !== "" && loadedUrl !== previewUrl && failedUrl !== previewUrl;
   const previewFailed = previewUrl !== "" && failedUrl === previewUrl;
 
-  const canvasOptions = useMemo(() => {
-    const options = [
-      { label: __("Select a canvas", "ogdynamic"), value: "" },
-      ...canvases.map((item) => ({
-        label: `${item.name} (${item.width}×${item.height})`,
-        value: item.id,
-      })),
+  const privateCanvasWarning =
+    imageType === IMAGE_TYPE_CANVAS &&
+    selectedImage?.type === IMAGE_TYPE_CANVAS &&
+    !!selectedImage.imageable?.status &&
+    selectedImage.imageable.status !== "public";
+
+  const selectedValue = variantId || selectedVariant?.id || canvasId;
+
+  const imageOptions = useMemo(() => {
+    const options: ImageOption[] = [
+      { label: __("Select an image", "ogdynamic"), value: "" },
     ];
 
-    // Keep a saved canvas selectable even if it left the public list.
-    if (canvasId !== "" && !canvases.some((item) => item.id === canvasId)) {
+    for (const image of images) {
       options.push({
-        label: attributes.canvasName || canvasId,
-        value: canvasId,
+        label: image.name,
+        value: image.id,
+        description: imageDescription(image),
+        badge:
+          image.type === IMAGE_TYPE_CANVAS &&
+          !!image.imageable?.status &&
+          image.imageable.status !== "public"
+            ? __("Private", "ogdynamic")
+            : undefined,
+      });
+
+      // Canvas variants nest under their base in the same dropdown.
+      if (image.type !== IMAGE_TYPE_CANVAS) {
+        continue;
+      }
+
+      for (const variant of image.imageable?.variants ?? []) {
+        options.push({
+          label: variant.name,
+          value: variant.id,
+          description: image.name,
+          badge: __("Variant", "ogdynamic"),
+          indent: true,
+        });
+      }
+    }
+
+    // Keep a saved image/design selectable even if it left the loaded page.
+    if (
+      selectedValue !== "" &&
+      !options.some((option) => option.value === selectedValue)
+    ) {
+      options.splice(1, 0, {
+        label: canvasName || selectedValue,
+        value: selectedValue,
+        description:
+          variantId !== "" || selectedVariant !== null
+            ? __("Variant", "ogdynamic")
+            : imageTypeDescription(imageType),
       });
     }
 
     return options;
-  }, [canvases, canvasId, attributes.canvasName]);
+  }, [
+    canvasName,
+    imageType,
+    images,
+    selectedValue,
+    selectedVariant,
+    variantId,
+  ]);
 
-  function selectCanvas(id: string) {
-    const picked = canvases.find((item) => item.id === id);
+  function findVariant(
+    id: string,
+  ): { base: OgdImageRow; variant: OgdCanvasVariant } | undefined {
+    if (id === "") {
+      return undefined;
+    }
 
+    for (const image of images) {
+      const variant = image.imageable?.variants?.find(
+        (item) => item.id === id,
+      );
+
+      if (variant) {
+        return { base: image, variant };
+      }
+    }
+
+    return undefined;
+  }
+
+  function selectImage(id: string) {
+    if (id === "") {
+      setDrafts({});
+      setAttributes({
+        canvasId: "",
+        canvasName: "",
+        imageType: IMAGE_TYPE_CANVAS,
+        variantId: "",
+        variantSlug: "",
+        width: 0,
+        height: 0,
+        params: {},
+        attachmentId: 0,
+        imageUrl: "",
+        savedQuery: "",
+        savedAt: "",
+      });
+      setSaveError("");
+      return;
+    }
+
+    const match = findVariant(id);
+
+    if (match) {
+      const { base, variant } = match;
+
+      setDrafts({});
+      setAttributes({
+        canvasId: base.id,
+        canvasName: base.name,
+        imageType: base.type,
+        variantId: variant.id,
+        variantSlug: variant.variant_slug,
+        width: variant.width ?? base.imageable?.width ?? 0,
+        height: variant.height ?? base.imageable?.height ?? 0,
+        params: {},
+        attachmentId: 0,
+        imageUrl: "",
+        savedQuery: "",
+        savedAt: "",
+      });
+      setSaveError("");
+      return;
+    }
+
+    const picked = images.find((image) => image.id === id);
+
+    if (!picked) {
+      return;
+    }
+
+    setDrafts({});
     setAttributes({
-      canvasId: id,
-      canvasName: picked?.name ?? "",
-      width: picked?.width ?? 0,
-      height: picked?.height ?? 0,
+      canvasId: picked.id,
+      canvasName: picked.name,
+      imageType: picked.type,
+      variantId: "",
+      variantSlug: "",
+      width:
+        picked.type === IMAGE_TYPE_CANVAS
+          ? picked.imageable?.width ?? 0
+          : 0,
+      height:
+        picked.type === IMAGE_TYPE_CANVAS
+          ? picked.imageable?.height ?? 0
+          : 0,
       params: {},
       attachmentId: 0,
       imageUrl: "",
@@ -318,10 +662,10 @@ export default function Edit({
   function commit(next: BlockParams) {
     const cleaned = cleanParams(next);
 
-    // Compare like-for-like: currentQuery includes the format, so the
-    // candidate query must too — otherwise a no-op blur with a non-PNG
-    // format always looks changed and writes spurious attributes.
-    if (buildQuery(cleaned, format) !== currentQuery) {
+    // Compare like-for-like: currentQuery includes the format/design, so
+    // the candidate query must too — otherwise a no-op blur with a non-PNG
+    // format or variant always looks changed and writes spurious attrs.
+    if (buildQuery(cleaned, format, imageType, variantSlug) !== currentQuery) {
       setAttributes({ params: cleaned });
     }
   }
@@ -340,14 +684,26 @@ export default function Edit({
   async function save() {
     // Include anything still focused/typed so the saved image matches the inputs.
     const next = cleanParams(drafts);
-    const nextQuery = buildQuery(next, format);
+    const nextQuery = buildQuery(next, format, imageType, variantSlug);
+    const activeVariantId =
+      imageType === IMAGE_TYPE_CANVAS
+        ? variantId || selectedVariant?.id || ""
+        : "";
+    const activeVariantSlug =
+      imageType === IMAGE_TYPE_CANVAS
+        ? variantSlug || selectedVariant?.variant_slug || ""
+        : "";
 
     setSaving(true);
     setSaveError("");
 
     try {
       const image = await generateImage({
-        canvasId,
+        imageId: canvasId,
+        imageType,
+        imageName: canvasName || selectedImage?.name || "",
+        variantId: activeVariantId,
+        variantSlug: activeVariantSlug,
         params: next,
         postId: currentPostId(),
         alt,
@@ -372,19 +728,19 @@ export default function Edit({
     }
   }
 
-  function renderField(field: CanvasField) {
+  function renderField(field: OgdImageField) {
     const value = drafts[field.field] ?? "";
+    const label = fieldLabel(field);
 
     if (field.type === "image") {
       return (
         <div className="ogd-block__field" key={field.field}>
           <TextControl
             __nextHasNoMarginBottom
-            label={field.name}
+            label={label}
             type="url"
             value={value}
-            placeholder={field.default || "https://"}
-            help={__("Image URL", "ogdynamic")}
+            placeholder={field.default ?? "https://"}
             onChange={(next: string) => setDraft(field.field, next)}
             onBlur={() => commitField(field.field, value)}
           />
@@ -407,9 +763,9 @@ export default function Edit({
       <div className="ogd-block__field" key={field.field}>
         <TextControl
           __nextHasNoMarginBottom
-          label={field.name}
+          label={label}
           value={value}
-          placeholder={field.default}
+          placeholder={field.default ?? ""}
           onChange={(next: string) => setDraft(field.field, next)}
           onBlur={() => commitField(field.field, value)}
         />
@@ -422,7 +778,7 @@ export default function Edit({
   return (
     <Fragment>
       <InspectorControls>
-        <PanelBody title={__("Canvas", "ogdynamic")} initialOpen>
+        <PanelBody title={__("Image", "ogdynamic")} initialOpen>
           {notConnected ? (
             <Notice status="warning" isDismissible={false}>
               {__("ogdynamic is not connected.", "ogdynamic")}{" "}
@@ -432,35 +788,30 @@ export default function Edit({
             </Notice>
           ) : (
             <Fragment>
-              <CanvasCombobox
-                label={__("Public canvas", "ogdynamic")}
-                value={canvasId}
-                options={canvasOptions}
-                onChange={selectCanvas}
+              <ImageCombobox
+                label={__("Image", "ogdynamic")}
+                value={selectedValue}
+                options={imageOptions}
+                onChange={selectImage}
               />
               <Button
                 variant="tertiary"
                 size="small"
                 disabled={listLoading}
                 onClick={() => {
-                  fetchCanvases(true);
+                  fetchImages(true);
 
-                  // Re-fetch the selected canvas too so changes made in the
-                  // ogdynamic editor show up without switching canvases.
+                  // Re-fetch the selected image's fields too so changes made
+                  // in the ogdynamic studio show up without switching images.
                   if (canvasId !== "") {
-                    loadCanvas(canvasId, true)
-                      .then(setCanvas)
-                      .catch((error: unknown) =>
-                        setCanvasError(
-                          errorMessage(error, __("This canvas could not be loaded.", "ogdynamic")),
-                        ),
-                      );
+                    forceFields.current = true;
+                    setFieldsRevision((current) => current + 1);
                   }
                 }}
               >
                 {listLoading
                   ? __("Loading…", "ogdynamic")
-                  : __("Refresh canvases", "ogdynamic")}
+                  : __("Refresh images", "ogdynamic")}
               </Button>
               {listError !== "" && (
                 <Notice status="error" isDismissible={false}>
@@ -469,26 +820,29 @@ export default function Edit({
               )}
             </Fragment>
           )}
-          {canvas !== null && canvas.status !== "public" && (
+          {privateCanvasWarning && (
             <Notice status="warning" isDismissible={false}>
-              {__("This canvas is not public, so it cannot render images.", "ogdynamic")}
-            </Notice>
-          )}
-          {canvasError !== "" && (
-            <Notice status="error" isDismissible={false}>
-              {canvasError}
+              {__(
+                "This canvas is not public, so it cannot render images.",
+                "ogdynamic",
+              )}
             </Notice>
           )}
         </PanelBody>
 
         {canvasId !== "" && (
           <PanelBody title={__("Dynamic fields", "ogdynamic")} initialOpen>
-            {canvas === null && canvasError === "" && <Spinner />}
-            {canvas !== null && canvas.override_fields.length === 0 && (
-              <p>{__("This canvas has no dynamic fields.", "ogdynamic")}</p>
+            {fieldsLoading && <Spinner />}
+            {!fieldsLoading && fields.length === 0 && fieldsError === "" && (
+              <p>{__("This image has no dynamic fields.", "ogdynamic")}</p>
             )}
-            {canvas?.override_fields.map(renderField)}
-            {canvas !== null && canvas.override_fields.length > 0 && (
+            {!fieldsLoading && fields.map(renderField)}
+            {fieldsError !== "" && (
+              <Notice status="error" isDismissible={false}>
+                {fieldsError}
+              </Notice>
+            )}
+            {!fieldsLoading && fields.length > 0 && (
               <p className="ogd-block__hint">
                 {__("The preview updates when you leave a field.", "ogdynamic")}
               </p>
@@ -497,14 +851,23 @@ export default function Edit({
         )}
 
         {canvasId !== "" && (
-          <PanelBody title={__("Image", "ogdynamic")} initialOpen>
-            <SelectControl
-              __nextHasNoMarginBottom
-              label={__("Image format", "ogdynamic")}
-              value={format}
-              onChange={(next: string) => setAttributes({ format: next })}
-              options={formatOptions}
-            />
+          <PanelBody title={__("Output", "ogdynamic")} initialOpen>
+            {imageType === IMAGE_TYPE_SLIDESHOW ? (
+              <p className="ogd-block__hint">
+                {__(
+                  "Slideshows always render as an animated GIF.",
+                  "ogdynamic",
+                )}
+              </p>
+            ) : (
+              <SelectControl
+                __nextHasNoMarginBottom
+                label={__("Image format", "ogdynamic")}
+                value={format}
+                onChange={(next: string) => setAttributes({ format: next })}
+                options={formatOptions}
+              />
+            )}
             <TextControl
               __nextHasNoMarginBottom
               label={__("Alt text", "ogdynamic")}
@@ -515,7 +878,7 @@ export default function Edit({
               <Button
                 variant="primary"
                 isBusy={saving}
-                disabled={saving || isSaved || (canvas !== null && canvas.status !== "public")}
+                disabled={saving || isSaved || privateCanvasWarning}
                 onClick={save}
               >
                 {saving
@@ -545,19 +908,25 @@ export default function Edit({
         {canvasId === "" ? (
           <Placeholder
             icon="format-image"
-            label={__("ogdynamic Canvas Image", "ogdynamic")}
+            label={__("ogdynamic Image", "ogdynamic")}
             instructions={
               notConnected
-                ? __("Connect ogdynamic to choose one of your canvases.", "ogdynamic")
-                : __("Select a public canvas in the block settings, then fill in its fields.", "ogdynamic")
+                ? __(
+                    "Connect ogdynamic to choose one of your images.",
+                    "ogdynamic",
+                  )
+                : __(
+                    "Select an image in the block settings, then fill in its fields.",
+                    "ogdynamic",
+                  )
             }
           >
             {!notConnected && (
-              <CanvasCombobox
-                label={__("Public canvas", "ogdynamic")}
-                value={canvasId}
-                options={canvasOptions}
-                onChange={selectCanvas}
+              <ImageCombobox
+                label={__("Image", "ogdynamic")}
+                value={selectedValue}
+                options={imageOptions}
+                onChange={selectImage}
               />
             )}
             {listError !== "" && (
@@ -584,7 +953,10 @@ export default function Edit({
             )}
             {previewFailed && (
               <div className="ogd-block__overlay ogd-block__overlay--error">
-                {__("The preview could not be rendered. Make sure the canvas is public.", "ogdynamic")}
+                {__(
+                  "The preview could not be rendered. Make sure the image is available and its canvas is public.",
+                  "ogdynamic",
+                )}
               </div>
             )}
             <span

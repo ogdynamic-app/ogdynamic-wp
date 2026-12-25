@@ -1,76 +1,79 @@
 import apiFetch from "@wordpress/api-fetch";
 import { __ } from "@wordpress/i18n";
-import type {
-  BlockParams,
-  Canvas,
-  CanvasSummary,
-  GeneratedImage,
+import {
+  IMAGE_TYPE_RULE_SET,
+  IMAGE_TYPE_SLIDESHOW,
+  type BlockParams,
+  type GeneratedImage,
+  type OgdImageField,
+  type OgdImageRow,
+  type OgdRuleSetFields,
 } from "./types";
 
 type ApiData<T> = { data: T };
 
 // The proxy passes through the cloud API's Laravel cursor pagination.
-type CanvasPage = {
-  data: CanvasSummary[];
+type ImagePage = {
+  data: OgdImageRow[];
   next_cursor: string | null;
 };
 
-// The canvas list is shared by every block instance in the editor and
+// The image list is shared by every block instance in the editor and
 // paged lazily: page one loads up front, further pages load when the
 // picker's suggestion list is scrolled near its end.
-type CanvasListState = {
-  canvases: CanvasSummary[];
+type ImageListState = {
+  images: OgdImageRow[];
   nextCursor: string | null;
   loading: boolean;
   loadingMore: boolean;
   error: string | null;
 };
 
-let canvasListState: CanvasListState = {
-  canvases: [],
+let imageListState: ImageListState = {
+  images: [],
   nextCursor: null,
   loading: false,
   loadingMore: false,
   error: null,
 };
 
-const canvasListListeners = new Set<() => void>();
+const imageListListeners = new Set<() => void>();
 
 // Bumped on every forced refresh so in-flight page requests can tell
 // they have been superseded.
-let canvasListEpoch = 0;
+let imageListEpoch = 0;
 
-function setCanvasListState(patch: Partial<CanvasListState>): void {
-  canvasListState = { ...canvasListState, ...patch };
-  canvasListListeners.forEach((listener) => listener());
+function setImageListState(patch: Partial<ImageListState>): void {
+  imageListState = { ...imageListState, ...patch };
+  imageListListeners.forEach((listener) => listener());
 }
 
-export function subscribeToCanvasList(listener: () => void): () => void {
-  canvasListListeners.add(listener);
-  return () => canvasListListeners.delete(listener);
+export function subscribeToImageList(listener: () => void): () => void {
+  imageListListeners.add(listener);
+  return () => imageListListeners.delete(listener);
 }
 
-export function getCanvasListSnapshot(): CanvasListState {
-  return canvasListState;
+export function getImageListSnapshot(): ImageListState {
+  return imageListState;
 }
 
-function fetchCanvasPage(cursor: string | null, epoch: number): Promise<void> {
-  return apiFetch<CanvasPage>({
+function fetchImagePage(cursor: string | null, epoch: number): Promise<void> {
+  return apiFetch<ImagePage>({
     path:
-      "ogdynamic/v1/block/canvases" +
+      "ogdynamic/v1/block/images" +
       (cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""),
   }).then((payload) => {
-    if (epoch !== canvasListEpoch) {
+    if (epoch !== imageListEpoch) {
       return;
     }
 
     const items = Array.isArray(payload.data) ? payload.data : [];
-    const seen = new Set(canvasListState.canvases.map((canvas) => canvas.id));
+    const seen = new Set(imageListState.images.map((image) => image.id));
 
-    setCanvasListState({
-      canvases: [
-        ...canvasListState.canvases,
-        ...items.filter((canvas) => !seen.has(canvas.id)),
+    setImageListState({
+      images: [
+        ...imageListState.images,
+        ...items.filter((image) => !seen.has(image.id)),
       ],
       // An empty page means the cursor is unreliable — stop paging.
       nextCursor: items.length > 0 ? payload.next_cursor : null,
@@ -78,99 +81,174 @@ function fetchCanvasPage(cursor: string | null, epoch: number): Promise<void> {
   });
 }
 
-/** Fetches page one of the canvas list (no-op when already loaded). */
-export function fetchCanvases(force = false): void {
-  if (canvasListState.loading) {
+/** Fetches page one of the image list (no-op when already loaded). */
+export function fetchImages(force = false): void {
+  if (imageListState.loading) {
     return;
   }
 
   if (
     !force &&
-    (canvasListState.canvases.length > 0 || canvasListState.error !== null)
+    (imageListState.images.length > 0 || imageListState.error !== null)
   ) {
     return;
   }
 
-  canvasListEpoch += 1;
-  const epoch = canvasListEpoch;
+  imageListEpoch += 1;
+  const epoch = imageListEpoch;
 
-  setCanvasListState({
-    canvases: [],
+  setImageListState({
+    images: [],
     nextCursor: null,
     loading: true,
     error: null,
   });
 
-  fetchCanvasPage(null, epoch)
+  fetchImagePage(null, epoch)
     .catch((error: unknown) => {
-      if (epoch === canvasListEpoch) {
-        setCanvasListState({
+      if (epoch === imageListEpoch) {
+        setImageListState({
           error: errorMessage(
             error,
-            __("Your canvases could not be loaded.", "ogdynamic"),
+            __("Your images could not be loaded.", "ogdynamic"),
           ),
         });
       }
     })
     .finally(() => {
-      if (epoch === canvasListEpoch) {
-        setCanvasListState({ loading: false });
+      if (epoch === imageListEpoch) {
+        setImageListState({ loading: false });
       }
     });
 }
 
 /** Appends the next cursor page; returns false while loading or exhausted. */
-export function loadMoreCanvases(): boolean {
+export function loadMoreImages(): boolean {
   if (
-    canvasListState.loading ||
-    canvasListState.loadingMore ||
-    canvasListState.nextCursor === null
+    imageListState.loading ||
+    imageListState.loadingMore ||
+    imageListState.nextCursor === null
   ) {
     return false;
   }
 
-  const epoch = canvasListEpoch;
-  const cursor = canvasListState.nextCursor;
+  const epoch = imageListEpoch;
+  const cursor = imageListState.nextCursor;
 
-  setCanvasListState({ loadingMore: true });
+  setImageListState({ loadingMore: true });
 
-  fetchCanvasPage(cursor, epoch)
+  fetchImagePage(cursor, epoch)
     .catch(() => {
       // Keep the loaded list and cursor; scrolling retries the page.
     })
     .finally(() => {
-      if (epoch === canvasListEpoch) {
-        setCanvasListState({ loadingMore: false });
+      if (epoch === imageListEpoch) {
+        setImageListState({ loadingMore: false });
       }
     });
 
   return true;
 }
 
-// Canvas details rarely change while an editor session is open, so each
-// is fetched once and shared by every block instance.
-const canvasRequests = new Map<string, Promise<Canvas>>();
+function imageFieldsPath(id: string, type: number, variantId: string): string {
+  const encoded = encodeURIComponent(id);
 
-export function loadCanvas(id: string, force = false): Promise<Canvas> {
-  let request = canvasRequests.get(id);
+  if (type === IMAGE_TYPE_RULE_SET) {
+    return `ogdynamic/v1/block/rule-sets/${encoded}/fields`;
+  }
+
+  if (type === IMAGE_TYPE_SLIDESHOW) {
+    return `ogdynamic/v1/block/slideshows/${encoded}/fields`;
+  }
+
+  const query = variantId
+    ? `?variant=${encodeURIComponent(variantId)}`
+    : "";
+
+  return `ogdynamic/v1/block/canvases/${encoded}/fields${query}`;
+}
+
+/**
+ * Flattens the rule set's per-outcome contract into one mappable field
+ * list: every rule's condition params (as `param` fields) followed by its
+ * target's dynamic fields — rules in priority order — then the default
+ * target's fields. Deduped by query key: the render URL carries one value
+ * per key no matter which outcome serves the request.
+ */
+export function flattenRuleSetFields(data?: OgdRuleSetFields): OgdImageField[] {
+  if (!data) {
+    return [];
+  }
+
+  const fields: OgdImageField[] = [];
+  const seen = new Set<string>();
+
+  const add = (field: OgdImageField) => {
+    if (seen.has(field.field)) {
+      return;
+    }
+
+    seen.add(field.field);
+    fields.push(field);
+  };
+
+  for (const rule of data.rules ?? []) {
+    for (const param of rule.params ?? []) {
+      add({ field: param, name: param, type: "param", default: null });
+    }
+
+    for (const field of rule.fields ?? []) {
+      add(field);
+    }
+  }
+
+  for (const field of data.default?.fields ?? []) {
+    add(field);
+  }
+
+  return fields;
+}
+
+// Image fields rarely change while an editor session is open, so each
+// design's list is fetched once and shared by every block instance.
+const fieldRequests = new Map<string, Promise<OgdImageField[]>>();
+
+export function loadImageFields(
+  input: { id: string; type: number; variantId?: string },
+  force = false,
+): Promise<OgdImageField[]> {
+  const variantId = input.variantId ?? "";
+  const key = `${input.type}:${input.id}:${variantId}`;
+  let request = fieldRequests.get(key);
 
   if (force || !request) {
-    request = apiFetch<ApiData<Canvas>>({
-      path: `ogdynamic/v1/block/canvases/${encodeURIComponent(id)}`,
+    request = apiFetch<ApiData<OgdImageField[] | OgdRuleSetFields>>({
+      path: imageFieldsPath(input.id, input.type, variantId),
     })
-      .then((payload) => payload.data)
+      .then((payload) => {
+        if (input.type === IMAGE_TYPE_RULE_SET) {
+          return flattenRuleSetFields(payload.data as OgdRuleSetFields | undefined);
+        }
+
+        return Array.isArray(payload.data) ? payload.data : [];
+      })
       .catch((error: unknown) => {
-        canvasRequests.delete(id);
+        fieldRequests.delete(key);
         throw error;
       });
-    canvasRequests.set(id, request);
+
+    fieldRequests.set(key, request);
   }
 
   return request;
 }
 
 export function generateImage(input: {
-  canvasId: string;
+  imageId: string;
+  imageType: number;
+  imageName: string;
+  variantId: string;
+  variantSlug: string;
   params: BlockParams;
   postId: number;
   alt: string;
@@ -180,7 +258,11 @@ export function generateImage(input: {
     path: "ogdynamic/v1/block/generate",
     method: "POST",
     data: {
-      canvas_id: input.canvasId,
+      image_id: input.imageId,
+      image_type: input.imageType,
+      image_name: input.imageName,
+      variant_id: input.variantId,
+      variant_slug: input.variantSlug,
       params: input.params,
       post_id: input.postId,
       alt: input.alt,
