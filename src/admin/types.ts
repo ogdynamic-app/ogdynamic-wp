@@ -77,6 +77,40 @@ export interface User {
 }
 
 /* -------------------------------------------------------------------------- */
+/* Billing                                                                      */
+/* -------------------------------------------------------------------------- */
+
+/** The account's current subscription plan (the `plan` of `GET v1/billing`). */
+export type BillingPlan = {
+  /** Internal plan code, e.g. `pro`. */
+  code: string;
+  /** Display name, e.g. `Pro`. */
+  name: string;
+  /** Billing interval, e.g. `monthly` or `yearly`. */
+  interval: string;
+  /** Price in minor units — 4900 with currency `USD` is $49.00. */
+  price: number;
+  /** ISO 4217 currency code, e.g. `USD`. */
+  currency: string;
+  /** Subscription status, e.g. `active`. */
+  status: string;
+  /** Whether the plan currently grants access to paid features. */
+  grants_access: boolean;
+  /** ISO 8601 start of the current billing period. */
+  current_period_start_at: string;
+  /** ISO 8601 end of the current billing period. */
+  current_period_end_at: string;
+};
+
+/**
+ * `GET v1/billing` — the bare object (no `data` wrapper); `plan` is null
+ * while the account is on no plan.
+ */
+export type BillingResponse = {
+  plan: BillingPlan | null;
+};
+
+/* -------------------------------------------------------------------------- */
 /* Templates                                                                  */
 /* -------------------------------------------------------------------------- */
 

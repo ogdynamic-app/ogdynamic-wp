@@ -111,6 +111,22 @@ onMounted(loadAccount);
               </svg>
               Update connection
             </AppButton>
+            <AppButton variant="secondary" size="lg" to="/billing">
+              <svg
+                class="ogd:size-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <rect width="20" height="14" x="2" y="5" rx="2" />
+                <line x1="2" x2="22" y1="10" y2="10" />
+              </svg>
+              Billing
+            </AppButton>
           </div>
         </div>
 

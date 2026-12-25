@@ -23,7 +23,7 @@
 
 - **Plugin bootstrap**: `ogdynamic.php`
 - **Singleton coordinator**: `includes/OGDynamic.php`
-- **Admin UI**: `src/admin/main.ts` → Vue 3 app
+- **Admin UI**: `src/admin/main.ts` → Vue 3 app (hash-router views: dashboard, onboarding, connection, templates, cart banners, billing)
 - **REST API**: `ogdynamic/v1/*` routes in `includes/RestController.php`
 
 ### Key Components
@@ -190,7 +190,7 @@ No test suite configured. Manual testing required:
 
 ## External Services
 
-- **API**: `https://ogdynamic.com/api` (`v1/canvases`, `v1/images`, `v1/me`, per-type `/fields`)
+- **API**: `https://ogdynamic.com/api` (`v1/canvases`, `v1/images`, `v1/me`, `v1/billing`, per-type `/fields`)
 - **CDN**: `https://cdn.ogdynamic.com/` (`c/{canvas_id}`)
 - **SaaS editor**: `https://ogdynamic.com/canvases/create`, `/canvases/{id}/edit`
 - **OAuth endpoint**: `/oauth/token`, `/oauth/authorize`

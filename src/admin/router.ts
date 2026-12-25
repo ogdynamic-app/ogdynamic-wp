@@ -21,6 +21,12 @@ export const adminRoutes = [
     component: () => import("./views/ConnectionView.vue"),
   },
   {
+    path: "/billing",
+    name: "billing",
+    label: "Billing",
+    component: () => import("./views/BillingView.vue"),
+  },
+  {
     path: "/templates/:postType",
     name: "template-post-type",
     label: "Template Mapping",
