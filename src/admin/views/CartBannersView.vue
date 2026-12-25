@@ -2,8 +2,10 @@
 import { computed, onMounted, ref, shallowRef } from "vue";
 import { RouterLink } from "vue-router";
 import type {
+  BannerIntegration,
   CartBanner,
   CartBannersPayload,
+  DeleteResponse,
   IntegrationMode,
   IntegrationStatus,
 } from "../types";
@@ -86,11 +88,6 @@ function imageLabel(banner: CartBanner): string {
 }
 
 /** Integrations a banner is concretely wired into, shown as card badges. */
-type BannerIntegration = {
-  label: string;
-  detail: string;
-};
-
 function bannerIntegrations(banner: CartBanner): BannerIntegration[] {
   const list: BannerIntegration[] = [];
 
@@ -152,7 +149,7 @@ async function remove(banner: CartBanner) {
   confirmingDelete.value = "";
 
   try {
-    await deleteApi.request<{ data: [] }>(`cart-banners/${banner.id}`, {
+    await deleteApi.request<DeleteResponse>(`cart-banners/${banner.id}`, {
       method: "DELETE",
     });
     banners.value = banners.value.filter((item) => item.id !== banner.id);

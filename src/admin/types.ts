@@ -1,3 +1,138 @@
+/**
+ * Shared TypeScript types for the ogdynamic admin app.
+ */
+
+/* -------------------------------------------------------------------------- */
+/* Runtime & transport                                                        */
+/* -------------------------------------------------------------------------- */
+
+export type RuntimeConfig = {
+  restUrl: string;
+  apiUrl: string;
+  cdnUrl: string;
+  nonce: string;
+  apiKey: string;
+};
+
+/** Options for a WordPress REST request via `useOgdApi`. */
+export type RequestOptions = {
+  method?: string;
+  body?: unknown;
+};
+
+/** Error body returned by the plugin's WordPress REST endpoints. */
+export type RestErrorResponse = {
+  message?: string;
+  data?: {
+    params?: Record<string, string>;
+    details?: Record<string, { message?: string }>;
+  };
+};
+
+/** Error body returned by the ogdynamic cloud API. */
+export type ApiErrorResponse = {
+  message?: string;
+};
+
+/** Response envelope carrying a `data` payload. */
+export type ApiResponse<T> = {
+  data: T;
+};
+
+/** Response envelope whose `data` payload may be absent (fields endpoints). */
+export type OptionalApiResponse<T> = {
+  data?: T;
+};
+
+/** Delete endpoints answer an empty `data` list. */
+export type DeleteResponse = {
+  data: [];
+};
+
+/** Laravel cursor pagination response from the cloud API. */
+export type CursorPage<T> = {
+  data: T[];
+  next_cursor?: string | null;
+  /** API resources wrap the paginator, nesting the cursor inside `meta`. */
+  meta?: { next_cursor?: string | null };
+};
+
+export type ConnectionResponse = {
+  data: {
+    connected: boolean;
+    api_key: string;
+  };
+};
+
+export type OAuthStartResponse = {
+  data: {
+    authorize_url: string;
+  };
+};
+
+export interface User {
+  id: number;
+  name: string;
+  email: string;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Templates                                                                  */
+/* -------------------------------------------------------------------------- */
+
+export type PostTypeOption = {
+  name: string;
+  label: string;
+  description?: string;
+  /** Pill shown on the template list card (e.g. "WooCommerce"). */
+  badge?: string;
+};
+
+export type TemplatesResponse = {
+  data: PostTypeOption[];
+  templates: string[];
+};
+
+/** A mappable image/template field shown in the mapping form. */
+export type FieldOption = {
+  key: string;
+  label: string;
+  type?: string;
+  /** Slideshow fields: 1-based frame positions carrying the field. */
+  frames?: number[];
+};
+
+export type MappingSourceOption = {
+  key: string;
+  label: string;
+  /** Dropdown section the source is listed under (e.g. its ACF field group). */
+  group?: string;
+  /** Pill shown next to the label (e.g. "ACF"). */
+  badge?: string;
+  multi?: boolean;
+};
+
+export type TemplateMappingEntry = {
+  attr_key: string;
+  key: string;
+};
+
+export type TemplateMapping = {
+  template_id: string;
+  width: number;
+  height: number;
+  map: TemplateMappingEntry[];
+};
+
+export type TemplateDetailResponse = {
+  data: Partial<TemplateMapping>;
+  sources: MappingSourceOption[];
+};
+
+/* -------------------------------------------------------------------------- */
+/* Canvases & images                                                          */
+/* -------------------------------------------------------------------------- */
+
 export type OGDCanvasOverrideField = {
   field: string;
   name: string;
@@ -83,6 +218,12 @@ export type OgdImageRow = {
   } | null;
 };
 
+/** A canvas variant row paired with the base canvas it belongs to. */
+export type OgdCanvasVariantMatch = {
+  base: OgdImageRow;
+  variant: OgdCanvasVariant;
+};
+
 /**
  * One mappable field — `text`, `image`, or `param` (a rule-set condition
  * key, which only the rule-set contract carries). Slideshow fields add
@@ -114,29 +255,9 @@ export type OgdRuleSetFields = {
   default: { target: { type: string; id: string }; fields: OgdImageField[] } | null;
 };
 
-export type PostTypeOption = {
-  name: string;
-  label: string;
-  description?: string;
-  /** Pill shown on the template list card (e.g. "WooCommerce"). */
-  badge?: string;
-};
-
-export type RuntimeConfig = {
-  restUrl: string;
-  apiUrl: string;
-  cdnUrl: string;
-  nonce: string;
-  apiKey: string;
-};
-
-/** Laravel cursor pagination response from the cloud API. */
-export type CursorPage<T> = {
-  data: T[];
-  next_cursor?: string | null;
-  /** API resources wrap the paginator, nesting the cursor inside `meta`. */
-  meta?: { next_cursor?: string | null };
-};
+/* -------------------------------------------------------------------------- */
+/* Cart banners                                                               */
+/* -------------------------------------------------------------------------- */
 
 export type CartBannerMapEntry = {
   attr_key: string;
@@ -157,6 +278,56 @@ export type CartBountyAssignment = {
 /** Abandoned Cart Lite assignment (position only). */
 export type WcapAssignment = {
   position: string;
+};
+
+/** Editable banner form state (string inputs for numeric settings). */
+export type CartBannerForm = {
+  name: string;
+  image_id: string;
+  image_type: number;
+  image_name: string;
+  /** Canvas variant: its canvas id (for the fields endpoint). */
+  variant_id: string;
+  /** Canvas variant: its slug (`?_variant={slug}` on the render URL). */
+  variant_slug: string;
+  width: number;
+  height: number;
+  link_mode: string;
+  link_url: string;
+  display_width: number;
+  margin_top: string;
+  margin_bottom: string;
+  border_radius: string;
+  map: CartBannerMapEntry[];
+};
+
+/**
+ * Body for creating/updating a cart banner. Omitted optional keys preserve
+ * the saved values on PUT (the assignment/style keys are optional because
+ * the usage dialogs omit them deliberately).
+ */
+export type CartBannerSavePayload = {
+  name: string;
+  image_id: string;
+  image_type: number;
+  image_name: string;
+  variant_id?: string;
+  variant_slug?: string;
+  width: number;
+  height: number;
+  link: string;
+  display_width: number;
+  /** Spacing above the image in emails (px, 0–200). */
+  margin_top?: number;
+  /** Spacing below the image in emails (px, 0–200). */
+  margin_bottom?: number;
+  /** Corner rounding in px (0–40; 0 = sharp corners). */
+  border_radius?: number;
+  map: CartBannerMapEntry[];
+  /** CartBounty email assignment, or null when unused there. */
+  cartbounty?: CartBountyAssignment | null;
+  /** Abandoned Cart Lite assignment. */
+  wcap?: WcapAssignment | null;
 };
 
 export type CartBanner = {
@@ -190,6 +361,19 @@ export type CartBanner = {
   wcap?: WcapAssignment | null;
   created_at: string;
   updated_at: string;
+};
+
+/** The fields needed to build a banner preview URL. */
+export type BannerPreviewSource = {
+  image_id: string;
+  image_type?: number;
+  variant_slug?: string;
+};
+
+/** Integrations a banner is concretely wired into, shown as card badges. */
+export type BannerIntegration = {
+  label: string;
+  detail: string;
 };
 
 export type CartBannerSource = {
@@ -241,11 +425,34 @@ export type CartBannersPayload = {
   integrations: IntegrationStatus[];
 };
 
-export interface User {
-  id: number;
-  name: string;
-  email: string;
-}
+/* -------------------------------------------------------------------------- */
+/* Form controls                                                              */
+/* -------------------------------------------------------------------------- */
+
+/** Option rendered by the native select input. */
+export type SelectInputOption = {
+  label: string;
+  value: string | boolean | number;
+};
+
+/** Option rendered by the searchable select (combobox) input. */
+export type SearchableSelectOption = {
+  label: string;
+  value: string;
+  group?: string;
+  /** Secondary line rendered beneath the label (e.g. canvas dimensions). */
+  description?: string;
+  /** Pill rendered next to the label (e.g. "Recommended"). */
+  badge?: string;
+  /** Renders the row indented beneath the option it belongs to (variants). */
+  indent?: boolean;
+};
+
+/** A contiguous run of searchable select options sharing a group name. */
+export type SearchableSelectOptionGroup = {
+  name: string | null;
+  options: SearchableSelectOption[];
+};
 
 declare global {
   interface Window {

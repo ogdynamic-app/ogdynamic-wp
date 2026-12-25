@@ -10,9 +10,11 @@ import {
   DialogTitle,
 } from "reka-ui";
 import type {
+  ApiResponse,
+  CartBanner,
+  CartBannerSavePayload,
   CartBountyEmail,
   CartBountyPlacement,
-  CartBanner,
   IntegrationMode,
   IntegrationStatus,
 } from "../types";
@@ -156,7 +158,7 @@ const assignmentNote = computed(() => {
 });
 
 // Omit style and other assignment keys so the PUT preserves them.
-function bannerPayload() {
+function bannerPayload(): CartBannerSavePayload {
   return {
     name: props.banner.name,
     image_id: props.banner.image_id,
@@ -176,7 +178,7 @@ async function saveAssignment() {
     : null;
 
   try {
-    await api.request<{ data: CartBanner }>(
+    await api.request<ApiResponse<CartBanner>>(
       `cart-banners/${props.banner.id}`,
       {
         method: "PUT",
@@ -222,7 +224,7 @@ async function saveWcapAssignment() {
   const wcap = wcapPosition.value ? { position: wcapPosition.value } : null;
 
   try {
-    await api.request<{ data: CartBanner }>(
+    await api.request<ApiResponse<CartBanner>>(
       `cart-banners/${props.banner.id}`,
       {
         method: "PUT",

@@ -1,4 +1,9 @@
-import { IMAGE_TYPE_CANVAS, IMAGE_TYPE_RULE_SET, IMAGE_TYPE_SLIDESHOW } from "./types";
+import {
+  IMAGE_TYPE_CANVAS,
+  IMAGE_TYPE_RULE_SET,
+  IMAGE_TYPE_SLIDESHOW,
+  type BannerPreviewSource,
+} from "./types";
 
 /**
  * Preview URL for a banner: the plain image render with its designed
@@ -11,11 +16,7 @@ import { IMAGE_TYPE_CANVAS, IMAGE_TYPE_RULE_SET, IMAGE_TYPE_SLIDESHOW } from "./
  * banner pointing at a variant design rides on the base canvas's URL as
  * `?_variant={slug}`.
  */
-export function bannerPreviewUrl(banner: {
-  image_id: string;
-  image_type?: number;
-  variant_slug?: string;
-}): string {
+export function bannerPreviewUrl(banner: BannerPreviewSource): string {
   const type = banner.image_type ?? IMAGE_TYPE_CANVAS;
   const path =
     type === IMAGE_TYPE_SLIDESHOW

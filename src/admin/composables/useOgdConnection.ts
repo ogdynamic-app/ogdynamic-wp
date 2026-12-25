@@ -1,18 +1,6 @@
 import { useOgdApi } from "./useOgdApi";
 import { setApiKey } from "../state/connection";
-
-type ConnectionResponse = {
-  data: {
-    api_key: string;
-    connected: boolean;
-  };
-};
-
-type OAuthStartResponse = {
-  data: {
-    authorize_url: string;
-  };
-};
+import type { ConnectionResponse, OAuthStartResponse } from "../types";
 
 export function useOgdConnection() {
   const api = useOgdApi();

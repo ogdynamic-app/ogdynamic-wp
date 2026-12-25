@@ -20,18 +20,10 @@ import {
   ComboboxTrigger,
   ComboboxViewport,
 } from "reka-ui";
-
-type SelectOption = {
-  label: string;
-  value: string;
-  group?: string;
-  /** Secondary line rendered beneath the label (e.g. canvas dimensions). */
-  description?: string;
-  /** Pill rendered next to the label (e.g. "Recommended"). */
-  badge?: string;
-  /** Renders the row indented beneath the option it belongs to (variants). */
-  indent?: boolean;
-};
+import type {
+  SearchableSelectOption,
+  SearchableSelectOptionGroup,
+} from "../../types";
 
 const EMPTY_VALUE = "__ogdynamic_empty_value__";
 
@@ -41,7 +33,7 @@ const searchTerm = shallowRef("");
 const props = withDefaults(
   defineProps<{
     id?: string;
-    options: SelectOption[];
+    options: SearchableSelectOption[];
     disabled?: boolean;
     placeholder?: string;
     /** Whether another page of options can be fetched. */
@@ -75,7 +67,7 @@ const comboboxModel = computed({
   },
 });
 
-const comboboxOptions = computed(() => {
+const comboboxOptions = computed<SearchableSelectOption[]>(() => {
   return props.options.map((option) => ({
     label: option.label,
     value: "" === option.value ? EMPTY_VALUE : option.value,
@@ -86,7 +78,7 @@ const comboboxOptions = computed(() => {
   }));
 });
 
-const groupedOptions = computed(() => {
+const groupedOptions = computed<SearchableSelectOptionGroup[]>(() => {
   const term = searchTerm.value.trim().toLowerCase();
   const matches = term
     ? comboboxOptions.value.filter((option) =>
@@ -96,10 +88,7 @@ const groupedOptions = computed(() => {
       )
     : comboboxOptions.value;
 
-  const groups: Array<{
-    name: string | null;
-    options: typeof comboboxOptions.value;
-  }> = [];
+  const groups: SearchableSelectOptionGroup[] = [];
 
   for (const option of matches) {
     const name = option.group ?? null;

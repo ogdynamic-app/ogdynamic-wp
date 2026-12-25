@@ -2,14 +2,22 @@
 import { computed, reactive, ref, shallowRef, watch, onMounted } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import type {
-  CursorPage,
+  ApiResponse,
   CartBanner,
+  CartBannerForm,
+  CartBannerSavePayload,
   CartBannerSource,
   CartBannersPayload,
-  OgdCanvasVariant,
+  CursorPage,
+  DeleteResponse,
+  FieldOption,
+  OgdCanvasVariantMatch,
   OgdImageField,
   OgdImageRow,
   OgdRuleSetFields,
+  OptionalApiResponse,
+  SearchableSelectOption,
+  SelectInputOption,
 } from "../types";
 import {
   IMAGE_TYPE_CANVAS,
@@ -25,14 +33,6 @@ import TextInput from "../components/forms/TextInput.vue";
 import SelectInput from "../components/forms/SelectInput.vue";
 import SearchableSelectInput from "../components/forms/SearchableSelectInput.vue";
 import AppButton from "../components/AppButton.vue";
-
-type FieldOption = {
-  key: string;
-  label: string;
-  type?: string;
-  /** Slideshow fields: 1-based frame positions carrying the field. */
-  frames?: number[];
-};
 
 const route = useRoute();
 const router = useRouter();
@@ -66,31 +66,13 @@ const imagesLoading = ref(false);
 const fieldsLoading = ref(false);
 const fieldsError = ref("");
 
-const linkModes = [
+const linkModes: SelectInputOption[] = [
   { value: "recovery", label: "Cart recovery link" },
   { value: "none", label: "No link" },
   { value: "custom", label: "Custom URL…" },
 ];
 
-const formPayload = reactive<{
-  name: string;
-  image_id: string;
-  image_type: number;
-  image_name: string;
-  /** Canvas variant: its canvas id (for the fields endpoint). */
-  variant_id: string;
-  /** Canvas variant: its slug (`?_variant={slug}` on the render URL). */
-  variant_slug: string;
-  width: number;
-  height: number;
-  link_mode: string;
-  link_url: string;
-  display_width: number;
-  margin_top: string;
-  margin_bottom: string;
-  border_radius: string;
-  map: Array<{ attr_key: string; key: string; value?: string }>;
-}>({
+const formPayload = reactive<CartBannerForm>({
   name: "",
   image_id: "",
   image_type: IMAGE_TYPE_CANVAS,
@@ -179,16 +161,8 @@ function imageDescription(image: OgdImageRow): string {
   return width && height ? `${width}×${height}` : "Canvas";
 }
 
-const selectorOptions = computed(() => {
-  type Option = {
-    label: string;
-    value: string;
-    description: string;
-    badge?: string;
-    indent?: boolean;
-  };
-
-  const options: Option[] = [];
+const selectorOptions = computed<SearchableSelectOption[]>(() => {
+  const options: SearchableSelectOption[] = [];
 
   for (const image of images.value) {
     options.push({
@@ -240,9 +214,7 @@ const selectorOptions = computed(() => {
 });
 
 /** A variant row and the canvas row it belongs to. */
-function findVariant(
-  variantId: string,
-): { base: OgdImageRow; variant: OgdCanvasVariant } | undefined {
+function findVariant(variantId: string): OgdCanvasVariantMatch | undefined {
   if (!variantId) {
     return undefined;
   }
@@ -299,7 +271,7 @@ const imageSelection = computed({
   },
 });
 
-const sourceOptions = computed(() => [
+const sourceOptions = computed<SearchableSelectOption[]>(() => [
   { value: "", label: "Do not override" },
   ...sources.value.map((source) => ({
     value: source.key,
@@ -631,13 +603,15 @@ async function loadSelectedImage() {
     let nextFields: OgdImageField[];
 
     if (imageType === IMAGE_TYPE_RULE_SET) {
-      const payload = await cloudApi.request<{ data?: OgdRuleSetFields }>(
-        `v1/rule-sets/${imageId}/fields`,
-      );
+      const payload = await cloudApi.request<
+        OptionalApiResponse<OgdRuleSetFields>
+      >(`v1/rule-sets/${imageId}/fields`);
 
       nextFields = flattenRuleSetFields(payload.data);
     } else if (imageType === IMAGE_TYPE_CANVAS && variantId) {
-      const payload = await cloudApi.request<{ data?: OgdImageField[] }>(
+      const payload = await cloudApi.request<
+        OptionalApiResponse<OgdImageField[]>
+      >(
         `v1/canvases/${imageId}/fields?variant=${encodeURIComponent(variantId)}`,
       );
 
@@ -649,9 +623,9 @@ async function loadSelectedImage() {
         imageType === IMAGE_TYPE_SLIDESHOW
           ? `v1/slideshows/${imageId}/fields`
           : `v1/canvases/${imageId}/fields`;
-      const payload = await cloudApi.request<{ data?: OgdImageField[] }>(
-        path,
-      );
+      const payload = await cloudApi.request<
+        OptionalApiResponse<OgdImageField[]>
+      >(path);
 
       nextFields = Array.isArray(payload.data) ? payload.data : [];
     }
@@ -771,7 +745,7 @@ async function save() {
       ? formPayload.link_url.trim()
       : formPayload.link_mode;
 
-  const payload = {
+  const payload: CartBannerSavePayload = {
     name: formPayload.name.trim(),
     image_id: formPayload.image_id,
     image_type: formPayload.image_type,
@@ -789,7 +763,7 @@ async function save() {
   };
 
   try {
-    const response = await saveApi.request<{ data: CartBanner }>(
+    const response = await saveApi.request<ApiResponse<CartBanner>>(
       isNew.value ? "cart-banners" : `cart-banners/${bannerId.value}`,
       {
         method: isNew.value ? "POST" : "PUT",
@@ -815,7 +789,7 @@ async function remove() {
     confirmingDelete.value = "";
 
     try {
-      await deleteApi.request<{ data: [] }>(`cart-banners/${bannerId.value}`, {
+      await deleteApi.request<DeleteResponse>(`cart-banners/${bannerId.value}`, {
         method: "DELETE",
       });
       await router.push("/cart-banners");
