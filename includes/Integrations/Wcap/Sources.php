@@ -10,7 +10,21 @@ namespace OGDynamic\Integrations\Wcap;
 use OGDynamic\Integrations\SendContext;
 
 class Sources {
+	/**
+	 * The abandoned-cart row of the email Tyche is building.
+	 *
+	 * @var object|null
+	 */
 	protected static ?object $cart = null;
+
+	/**
+	 * Lowercased address Tyche sends the captured email to.
+	 *
+	 * @var string
+	 */
+	protected static string $recipient = '';
+
+	protected static string $recovery_url = '';
 
 	protected static array $items = array();
 
@@ -18,55 +32,63 @@ class Sources {
 
 	protected static bool $table_renders = false;
 
-	protected static string $recovery_url = '';
+	/**
+	 * Capture the email Tyche is building.
+	 *
+	 * Its cron fires `wcal_abandoned_cart_email_content_cart.link` for every
+	 * reminder email — before the body is finished and handed to wp_mail() —
+	 * with the finished recovery track URL (it embeds Tyche's sent-history id
+	 * and HMAC, so it cannot be rebuilt) and the cart row, whose `user_email`
+	 * is the very address the email is sent to.
+	 *
+	 * @param mixed $url     Value Tyche passes through the filter.
+	 * @param mixed $preview Tyche's own preview flag (always false here).
+	 * @param mixed $cart    Abandoned-cart row.
+	 * @return mixed The value, unchanged.
+	 */
+	public static function capture( $url, $preview = false, $cart = null ) {
+		self::clear();
 
-	protected static int $recovery_cart_id = 0;
+		$recipient = is_object( $cart ) && isset( $cart->user_email ) ? self::normalize_email( (string) $cart->user_email ) : '';
 
-	public static function capture_link( $url, $unused = false, $cart = null ) {
-		$valid = is_string( $url ) && '' !== $url;
+		if ( ! is_object( $cart ) || ! isset( $cart->id ) || '' === $recipient || ! is_string( $url ) || '' === $url ) {
+			return $url;
+		}
 
-		self::$recovery_url     = $valid ? $url : '';
-		self::$recovery_cart_id = $valid && is_object( $cart ) && isset( $cart->id ) ? (int) $cart->id : 0;
+		self::$cart         = $cart;
+		self::$recipient    = $recipient;
+		self::$recovery_url = $url;
+
+		self::prepare();
 
 		return $url;
 	}
 
-	public static function set_cart( object $cart ): void {
-		self::$cart = $cart;
-
-		$existing    = array();
-		$total_items = array();
-		$last_exists = false;
-
-		foreach ( self::items( $cart ) as $item ) {
-			if ( self::product_exists( $item ) ) {
-				$existing[]    = $item;
-				$total_items[] = $item;
-				$last_exists   = true;
-				continue;
-			}
-
-			// Tyche resets its total at each missing product.
-			$total_items = array();
-			$last_exists = false;
-		}
-
-		self::$items         = $existing;
-		self::$total_items   = $total_items;
-		self::$table_renders = $last_exists;
+	/** Whether an email is captured and waiting to go out. */
+	public static function pending(): bool {
+		return null !== self::$cart;
 	}
 
+	public static function recipient(): string {
+		return self::$recipient;
+	}
+
+	/**
+	 * Whether Tyche prints its cart table for the captured cart. It replaces
+	 * the whole table with a "product no longer exists" notice when the last
+	 * line's product lookup fails.
+	 */
 	public static function renders_table(): bool {
 		return self::$table_renders;
 	}
 
 	public static function clear(): void {
-		self::$cart             = null;
-		self::$items            = array();
-		self::$total_items      = array();
-		self::$table_renders    = false;
-		self::$recovery_url     = '';
-		self::$recovery_cart_id = 0;
+		self::$cart          = null;
+		self::$recipient     = '';
+		self::$recovery_url  = '';
+		self::$items         = array();
+		self::$total_items   = array();
+		self::$table_renders = false;
 	}
 
 	public static function context(): SendContext {
@@ -98,21 +120,43 @@ class Sources {
 				'first_product_price' => isset( $items[0] ) ? self::unit_price( $items[0], $mode ) : null,
 				'first_product_image' => $first['image'] ?? null,
 				'first_product_sku'   => $first['sku'] ?? null,
-				'recovery_url'        => self::recipient_recovery_url( $cart ),
+				'recovery_url'        => self::$recovery_url,
 			)
 		);
 	}
 
-	protected static function recipient_recovery_url( object $cart ): ?string {
-		if ( '' === self::$recovery_url || self::$recovery_cart_id < 1 || ! isset( $cart->id ) ) {
-			return null;
+	/** Split the cart's lines the way Tyche's table does — once, at capture. */
+	protected static function prepare(): void {
+		$cart = self::$cart;
+
+		if ( null === $cart ) {
+			return;
 		}
 
-		if ( (int) $cart->id !== self::$recovery_cart_id ) {
-			return null;
+		$existing    = array();
+		$total_items = array();
+		$last_exists = false;
+
+		foreach ( self::items( $cart ) as $item ) {
+			if ( self::product_exists( $item ) ) {
+				$existing[]    = $item;
+				$total_items[] = $item;
+				$last_exists   = true;
+				continue;
+			}
+
+			// Tyche resets its total at each missing product.
+			$total_items = array();
+			$last_exists = false;
 		}
 
-		return self::$recovery_url;
+		self::$items         = $existing;
+		self::$total_items   = $total_items;
+		self::$table_renders = $last_exists;
+	}
+
+	protected static function normalize_email( string $email ): string {
+		return strtolower( trim( $email ) );
 	}
 
 	protected static function customer_names( object $cart ): array {

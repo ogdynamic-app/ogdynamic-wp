@@ -1,38 +1,50 @@
-=== ogdynamic - Open Graph Images & Abandoned Cart Recovery Email Banners ===
+=== ogdynamic – Open Graph Image Generator, Social Media Images & Email Banners ===
 Contributors: mehedimi
-Tags: open graph, og image, woocommerce, abandoned cart, email marketing
+Tags: open graph, og image, image generator, social media, abandoned cart
 Requires at least: 7.0
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.6.0
+Stable tag: 0.7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Recover abandoned carts with personalized email banners (name, cart total, product) via FunnelKit & CartBounty — plus dynamic Open Graph images.
+Open Graph image generator for WordPress: auto-generate dynamic OG images, social media images, banners and personalized abandoned-cart email images.
 
 == Description ==
 
+ogdynamic is an image generator for everything your WordPress site shares. Design a template once in the ogdynamic canvas editor, map it to your content, and every post, page, WooCommerce product, and archive automatically gets its own dynamic image — filled in with your title, author, excerpt, featured image, product price, categories, and more. All image generation happens on ogdynamic's fast CDN, so your WordPress server never renders a pixel.
+
 When you share a link on Facebook, Twitter/X, LinkedIn, or Slack, the first thing people see is the link preview image. Without a compelling Open Graph image (og:image), your content gets ignored. Most WordPress sites either show the same generic image for every page or rely on the featured image alone — neither makes your content stand out in the feed.
 
-**ogdynamic** is an Open Graph image generator that automatically creates professional, dynamic OG images for every page on your WordPress site. It connects to [ogdynamic.com](https://ogdynamic.com) and uses your canvas templates to generate a unique social share image for each post, product, or archive — including the post title, author, excerpt, product price, categories, and more — all without slowing down your website.
+As an Open Graph image generator, **ogdynamic** connects to [ogdynamic.com](https://ogdynamic.com) and uses your canvas templates to generate a unique social share image for each post, product, or archive — all without slowing down your website.
 
-For WooCommerce stores, **Cart Recovery Banners** turn abandoned-cart emails into recoveries: each banner is personalized with the shopper's name, cart total, and the product they left behind — designed once in the canvas editor, delivered by the CDN at email open, and dropped into your emails with a merge tag (FunnelKit Automations) or a one-click assignment (CartBounty, Abandoned Cart Lite). Clicking the banner restores their cart in one click.
+= What can you generate? =
 
-And when you need more than OG images, the Canvas Image block turns any canvas into ad banners, product photo cards, or social media graphics saved right in your media library.
+* **Open Graph images (og:image)** — a unique link preview image for every post, page, product, custom post type, and archive
+* **Twitter/X card images** — `twitter:card` and `twitter:image` tags for Twitter-friendly canvas sizes (1200x630 and 1200x600)
+* **Social media images** — social share images for Facebook, X, LinkedIn, WhatsApp, Slack, and every platform that reads Open Graph
+* **Banners and ad images** — any canvas size: ad banners, product photo cards, hero graphics, saved straight to your media library with the Canvas Image block
+* **Animated images** — slideshow canvases render as animated GIF images, perfect for moving banners in posts and emails
+* **Conditional images** — rule set canvases render a different image depending on rules you set, from a single URL
+* **Personalized email images** — abandoned cart banners that show each shopper their own name, cart total, and first product
+
+For WooCommerce stores, **Cart Recovery Banners** turn abandoned-cart emails into recoveries: each banner is personalized with the shopper's name, cart total, and the product they left behind — designed once in the canvas editor, delivered by the CDN at email open, and dropped into your emails with a merge tag (FunnelKit Automations, Abandoned Cart Lite) or a one-click assignment (CartBounty). Clicking the banner restores their cart in one click.
 
 = Why Use ogdynamic? =
 
-* **Recover abandoned carts** — Personalized banners inside your abandoned cart emails remind shoppers what they left behind and bring them back with one click — every shopper sees their own name, cart total, and first product
 * **More clicks from social media** — Eye-catching social preview images and link previews get more clicks from Facebook, Twitter/X, LinkedIn, and other platforms
+* **Every image from one plugin** — OG images, social media images, banners, and email images, all generated from your own templates
 * **Save hours of design work** — No need to manually create share images for every post or product; your OG image generator runs on autopilot
-* **Works with your existing setup** — Compatible with popular SEO plugins like Yoast SEO, Rank Math, AIOSEO, SEOPress, and more — no duplicate og:image tags
 * **Set it and forget it** — Configure once and every new post automatically gets its own unique Open Graph image
+* **Recover abandoned carts** — Personalized banners inside your abandoned cart emails remind shoppers what they left behind and bring them back with one click
+* **Works with your existing setup** — Compatible with popular SEO plugins like Yoast SEO, Rank Math, AIOSEO, SEOPress, and more — no duplicate og:image tags
 * **eCommerce ready** — Full WooCommerce support with product price, SKU, stock status, and attributes in your social media images
+* **Zero performance cost** — Images are generated and served from the CDN; your WordPress server never renders or stores them
 
 = Features =
 
-* **Cart Recovery Banners** — Personalized banner images for abandoned cart emails: every recipient sees their own name, cart total, and first product, and clicking the banner restores their cart. Works with FunnelKit Automations (paste a merge tag), CartBounty (assign to a specific recovery email and position), and Abandoned Cart Lite (assign it above or below the cart contents), with width, spacing, and corner styling and a live preview
 * **Dynamic Open Graph Images** — Automatically generate unique OG images for posts, pages, products, and archives using your content
+* **Animated & Conditional Images** — Slideshow canvases render as animated GIF images, and rule set canvases choose which image renders based on your rules
 * **Canvas Image Gutenberg Block** — Generate any canvas size in the block editor — ad banners, product photo cards, social media graphics — with a live preview, and save them to your media library as PNG, WebP, or JPEG
 * **Facebook, Twitter/X & LinkedIn Ready** — Outputs proper og:image, og:image:width, og:image:height, twitter:card, and twitter:image meta tags for rich link previews
 * **WooCommerce Integration** — Product OG images can include title, price, regular price, sale price, SKU, currency, stock status, rating, review count, categories, tags, and attributes
@@ -43,6 +55,7 @@ And when you need more than OG images, the Canvas Image block turns any canvas i
 * **SEO Plugin Friendly** — Works alongside Yoast SEO, Rank Math, AIOSEO, SEOPress, The SEO Framework, Squirrly SEO, and Slim SEO without duplicate Open Graph tags
 * **CDN Delivered** — OG images are generated and served from ogdynamic's fast CDN — zero impact on your WordPress server performance
 * **Fallback Support** — Set a default template for any post type without a specific template configured
+* **Cart Recovery Banners** — Personalized banner images for abandoned cart emails: every recipient sees their own name, cart total, and first product, and clicking the banner restores their cart. Works with FunnelKit Automations (paste a merge tag), CartBounty (assign to a specific recovery email and position), and Abandoned Cart Lite (paste a merge tag), with width, spacing, and corner styling and a live preview
 
 = How It Works =
 
@@ -51,7 +64,7 @@ And when you need more than OG images, the Canvas Image block turns any canvas i
 3. Map your WordPress content fields to the template variables (title, subtitle, image, price, etc.)
 4. ogdynamic automatically generates the right Open Graph image for every page — no ongoing effort needed
 5. For other image sizes, add the ogdynamic Canvas Image block to any post or page to generate ad banners, product photo cards, or social graphics into your media library
-6. To recover abandoned carts, create a Cart Recovery Banner and paste its merge tag into a FunnelKit Automations email, or assign it to a CartBounty recovery email or to Abandoned Cart Lite's recovery emails
+6. To recover abandoned carts, create a Cart Recovery Banner and paste its merge tag into a FunnelKit Automations or Abandoned Cart Lite email, or assign it to a CartBounty recovery email
 
 = Template Mappings =
 
@@ -120,9 +133,17 @@ This plugin's source code is available at [https://github.com/ogdynamic-app/ogdy
 
 == Frequently Asked Questions ==
 
+= What is an Open Graph image? =
+
+An Open Graph image (og:image) is the preview image social networks and messaging apps display when someone shares your link — on Facebook, X/Twitter, LinkedIn, WhatsApp, Slack, and more. The recommended Open Graph image size is 1200x630 pixels, which is what ogdynamic generates by default.
+
 = How do I add Open Graph images to my WordPress site? =
 
 Install and activate ogdynamic, connect your ogdynamic.com account via OAuth, choose a template for each content type, and you're done. The plugin automatically adds og:image meta tags to every configured page.
+
+= Is this an AI image generator? =
+
+No. ogdynamic renders images from templates you design yourself in the canvas editor — your fonts, colors, and logo with your content filled in. Every generated image is on-brand and predictable, with no AI artwork and no prompt writing.
 
 = Do I need an ogdynamic.com account? =
 
@@ -135,6 +156,14 @@ ogdynamic adds `og:image`, `og:image:width`, and `og:image:height` meta tags to 
 = Does it support Twitter/X card images? =
 
 Yes. Canvases sized 1200x630 get a Twitter-optimized variant of your OG image, and canvases sized 1200x600 (Twitter's recommended summary_large_image ratio) reuse the Open Graph image directly. Other canvas sizes output the og:image tag only, which most platforms use for link previews.
+
+= Can I generate animated images (GIFs)? =
+
+Yes. Slideshow canvases render as animated GIF images — moving banners in your posts (via the Canvas Image block) and emails (via Cart Recovery Banners).
+
+= Can I use ogdynamic images in my email marketing? =
+
+Yes. Cart Recovery Banners are personalized email images for abandoned cart emails — each recipient sees their own name, cart total, and first product, and clicking the banner restores their cart. They work with FunnelKit Automations, CartBounty, and Abandoned Cart Lite.
 
 = Will this slow down my WordPress site? =
 
@@ -173,6 +202,16 @@ OG images are generated at 1200x630 pixels, which is the recommended Open Graph 
 Yes. The ogdynamic Canvas Image block works with any public canvas in your account, whatever its size — ad banners, product photo cards, social media graphics, and more. Pick the canvas in the block editor, fill in its fields with a live preview, and save the rendered image to your media library in PNG, WebP, or JPEG. Open Graph meta tags are only managed when a template mapping is configured.
 
 == Changelog ==
+
+= 0.7.0 =
+* New: Cart banners support every ogdynamic image type — canvases (including variant designs), slideshows (animated GIF), and rule sets (condition-based images). Banners saved before this change keep working as canvas banners
+* New: the Canvas Image block supports every image type too — variant designs nested under their canvas in the picker, slideshow and rule-set fields loading into the editor, and the generated GIF saved straight to the media library
+* New: Abandoned Cart Lite for WooCommerce (Tyche) integration — paste a banner's merge tag into any Tyche email template; the banner renders personalized at send time, and Tyche's email preview and test emails show it too
+* New: Billing page in the dashboard — your ogdynamic plan, price, billing interval and current billing period, with a link to manage billing
+* Renamed to "ogdynamic – Open Graph Image Generator, Social Media Images & Email Banners" — the directory listing now leads with image generation
+* The Canvas Image block's image format selector is removed: Generate saves the render service's default format (PNG for canvases and rule sets, the animated GIF for slideshows). Blocks saved with another format keep rendering their saved image
+* Requires WordPress 7.0 or higher; tested up to 7.2
+* Fixes: the block editor's canvas fields failing to load, clearing a banner's CartBounty assignment through the REST API, and the banner editor keeping the previous banner's form when switching banners
 
 = 0.6.0 =
 * New: Cart Recovery Banners — personalized banner images for your abandoned cart emails. Every recipient sees their own name, cart total and first product in the banner, and clicking it restores their cart
@@ -220,6 +259,9 @@ Yes. The ogdynamic Canvas Image block works with any public canvas in your accou
 * Multisite support
 
 == Upgrade Notice ==
+
+= 0.7.0 =
+Cart banners and the Canvas Image block now support all ogdynamic image types (canvas variants, animated slideshows, rule sets), a new Abandoned Cart Lite integration joins FunnelKit and CartBounty, and the listing is renamed to lead with image generation. Saved banners and blocks keep working.
 
 = 0.5.0 =
 Fixes the HTML entity artifacts some generated OG images showed instead of real characters (mainly feed-imported posts). Updating fixes existing posts automatically — no re-import needed.

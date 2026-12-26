@@ -1,15 +1,12 @@
 <script setup lang="ts">
-type SelectOption = {
-  label: string;
-  value: string | boolean | number;
-};
+import type { SelectInputOption } from "../../types";
 
 const model = defineModel<string | boolean | number>({ required: true });
 
 withDefaults(
   defineProps<{
     id?: string;
-    options: SelectOption[];
+    options: SelectInputOption[];
     disabled?: boolean;
   }>(),
   {

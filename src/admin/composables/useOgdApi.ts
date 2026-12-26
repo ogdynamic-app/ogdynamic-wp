@@ -1,18 +1,6 @@
 import { readonly, shallowRef } from 'vue'
 import axios, { AxiosError } from 'axios'
-
-type RestErrorResponse = {
-  message?: string
-  data?: {
-    params?: Record<string, string>
-    details?: Record<string, { message?: string }>
-  }
-}
-
-type RequestOptions = {
-  method?: string
-  body?: unknown
-}
+import type { RequestOptions, RestErrorResponse } from '../types'
 
 const client = axios.create({
   baseURL: window.ogdynamicAdmin.restUrl,

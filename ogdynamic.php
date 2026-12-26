@@ -1,9 +1,9 @@
 <?php
 /**
- * Plugin Name: ogdynamic - Open Graph Images & Abandoned Cart Recovery Email Banners
+ * Plugin Name: ogdynamic – Open Graph Image Generator, Social Media Images & Email Banners
  * Plugin URI: https://ogdynamic.com
- * Description: Auto-generate dynamic Open Graph (OG) images for every post, page, WooCommerce product, and archive — and recover abandoned carts with personalized email banners: every shopper sees their own name, cart total, and first product, delivered via FunnelKit Automations, CartBounty, or Abandoned Cart Lite. Plus the Canvas Image block for any-size social media images. Boost link previews on Facebook, X/Twitter, and LinkedIn. SEO plugin friendly, ACF ready.
- * Version: 0.6.0
+ * Description: Image generator for WordPress: auto-generate dynamic Open Graph (OG) images, social media images, banners and personalized abandoned-cart email images for every post, page, WooCommerce product and archive — generated and served from a fast CDN, with zero server load. Twitter/X card images included, ACF ready, and SEO-plugin friendly (Yoast SEO, Rank Math, AIOSEO, SEOPress and more).
+ * Version: 0.7.0
  * Author: mehedimi
  * Author URI: https://mehedi.im
  * Text Domain: ogdynamic
@@ -22,7 +22,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'OGDYNAMIC_VERSION', '0.6.0' );
+define( 'OGDYNAMIC_VERSION', '0.7.0' );
 define( 'OGDYNAMIC_PATH', plugin_dir_path( __FILE__ ) );
 define( 'OGDYNAMIC_URL', plugin_dir_url( __FILE__ ) );
 
