@@ -144,6 +144,12 @@ class CartBanners {
 			unset( $banner['canvas_id'], $banner['canvas_name'] );
 		}
 
+		// The retired plugin-wide Abandoned Cart Lite assignment — that
+		// integration takes a pasted merge tag instead. Dropped on read so
+		// records saved before the change stay inert, and gone for good on
+		// their next save.
+		unset( $banner['wcap'] );
+
 		return $banner;
 	}
 
@@ -158,7 +164,6 @@ class CartBanners {
 		$banner['updated_at'] = current_time( 'mysql' );
 
 		self::claim_cartbounty_email( $banner );
-		self::claim_wcap_channel( $banner );
 
 		Settings::update( self::OPTION_PREFIX . $banner['id'], $banner );
 
@@ -187,23 +192,6 @@ class CartBanners {
 
 			if ( is_array( $other_assignment ) && (int) ( $other_assignment['email'] ?? -1 ) === $email ) {
 				unset( $other['cartbounty'] );
-				Settings::update( self::OPTION_PREFIX . $other_id, $other );
-			}
-		}
-	}
-
-	protected static function claim_wcap_channel( array $banner ): void {
-		if ( empty( $banner['wcap'] ) ) {
-			return;
-		}
-
-		foreach ( self::get_all() as $other_id => $other ) {
-			if ( $other_id === (string) $banner['id'] ) {
-				continue;
-			}
-
-			if ( ! empty( $other['wcap'] ) ) {
-				unset( $other['wcap'] );
 				Settings::update( self::OPTION_PREFIX . $other_id, $other );
 			}
 		}

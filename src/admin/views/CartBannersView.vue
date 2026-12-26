@@ -87,11 +87,14 @@ function imageLabel(banner: CartBanner): string {
   return type === "Canvas" ? name : `${type} · ${name}`;
 }
 
-/** Integrations a banner is concretely wired into, shown as card badges. */
+/**
+ * Integrations a banner is concretely wired into, shown as card badges.
+ * FunnelKit and Abandoned Cart Lite take a pasted merge tag for every
+ * banner, so only CartBounty assignments are per-banner wiring.
+ */
 function bannerIntegrations(banner: CartBanner): BannerIntegration[] {
   const list: BannerIntegration[] = [];
 
-  // Only concrete per-banner wiring is badged.
   const assignment = banner.cartbounty;
 
   if (assignment && cartBounty.value?.available) {
@@ -107,19 +110,6 @@ function bannerIntegrations(banner: CartBanner): BannerIntegration[] {
       detail: [email?.name, placement?.label.toLowerCase()]
         .filter(Boolean)
         .join(" · "),
-    });
-  }
-
-  const wcapAssignment = banner.wcap;
-
-  if (wcapAssignment && wcap.value?.available) {
-    const position = wcap.value.placements?.find(
-      (item) => item.value === wcapAssignment.position,
-    );
-
-    list.push({
-      label: "Abandoned Cart Lite",
-      detail: position?.label.toLowerCase() ?? "",
     });
   }
 
@@ -349,19 +339,6 @@ onMounted(() => {
                     aria-hidden="true"
                   />
                   Use in Abandoned Cart Lite
-                  <svg
-                    v-if="banner.wcap"
-                    class="ogd:size-3.5 ogd:text-success-text"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2.5"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M20 6 9 17l-5-5" />
-                  </svg>
                 </AppButton>
               </div>
             </div>

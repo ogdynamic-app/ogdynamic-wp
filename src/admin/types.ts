@@ -309,11 +309,6 @@ export type CartBountyAssignment = {
   placement: string;
 };
 
-/** Abandoned Cart Lite assignment (position only). */
-export type WcapAssignment = {
-  position: string;
-};
-
 /** Editable banner form state (string inputs for numeric settings). */
 export type CartBannerForm = {
   name: string;
@@ -360,8 +355,6 @@ export type CartBannerSavePayload = {
   map: CartBannerMapEntry[];
   /** CartBounty email assignment, or null when unused there. */
   cartbounty?: CartBountyAssignment | null;
-  /** Abandoned Cart Lite assignment. */
-  wcap?: WcapAssignment | null;
 };
 
 export type CartBanner = {
@@ -391,8 +384,6 @@ export type CartBanner = {
   map: CartBannerMapEntry[];
   /** CartBounty email assignment, or null when the banner is unused there. */
   cartbounty?: CartBountyAssignment | null;
-  /** Abandoned Cart Lite assignment. */
-  wcap?: WcapAssignment | null;
   created_at: string;
   updated_at: string;
 };

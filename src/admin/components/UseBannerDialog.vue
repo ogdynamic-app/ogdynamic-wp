@@ -33,9 +33,9 @@ import wcapMark from "../assets/icons/wcap-mark.png";
 
 /**
  * Per-banner "how to use this banner" dialog. Three modes:
- * - `funnelkit`: banner-specific merge tag + insertion steps.
+ * - `funnelkit` / `wcap`: a banner-specific merge tag to copy and paste —
+ *   nothing is saved on the banner.
  * - `cartbounty`: email/placement assignment saved onto the banner.
- * - `wcap`: position assignment.
  */
 const props = defineProps<{
   banner: CartBanner;
@@ -53,6 +53,40 @@ const open = defineModel<boolean>("open", { default: false });
 const api = useOgdApi();
 
 const mergeTag = computed(() => `{{ogd_cart_banner_${props.banner.id}}}`);
+
+/**
+ * FunnelKit and Abandoned Cart Lite take the same pasted merge tag, so
+ * their dialogs share one copy-and-paste block — only the words differ.
+ */
+const isMergeTagMode = computed(
+  () =>
+    props.mode === INTEGRATION_SLUG_FUNNELKIT ||
+    props.mode === INTEGRATION_SLUG_WCAP,
+);
+
+const mergeTagCopy = computed(() => {
+  // Only holds while the banner links to the cart recovery URL.
+  const click =
+    props.banner.link === "recovery"
+      ? " — and clicking it restores their cart"
+      : "";
+
+  return props.mode === INTEGRATION_SLUG_WCAP
+    ? {
+        mark: wcapMark,
+        title: "Use in Abandoned Cart Lite",
+        steps:
+          "Copy this code, then in Abandoned Cart Lite open the email template that should show the banner — Abandoned Carts → Email Templates — and paste it wherever you want the banner. Paste it into every reminder email that should show it.",
+        note: `Every real reminder renders this banner personalized with the recipient's own name, products and cart total${click}. Abandoned Cart Lite's test email shows the canvas defaults.`,
+      }
+    : {
+        mark: funnelKitMark,
+        title: "Use in FunnelKit Automations",
+        steps:
+          "Copy this code and place it wherever you want the banner in your email — it works anywhere in the body.",
+        note: `Every real send renders this banner personalized with the recipient's own name, products and cart total${click}. Test emails and builder previews show the canvas defaults.`,
+      };
+});
 
 const emails = computed<CartBountyEmail[]>(
   () => props.status?.emails ?? [],
@@ -96,16 +130,6 @@ const savedPlacement = computed(
 
 const emailId = ref("");
 const placement = ref("");
-const wcapPosition = ref("");
-
-const savedWcapPosition = computed(() => props.banner.wcap?.position ?? "");
-
-const wcapPlacementOptions = computed(() =>
-  (props.status?.placements ?? []).map((placement) => ({
-    value: placement.value,
-    label: placement.label,
-  })),
-);
 
 // Reset the form each time the dialog opens so it reflects the banner's
 // current assignment. `immediate` covers mounting with open already true
@@ -118,7 +142,6 @@ watch(
     if (isOpen) {
       emailId.value = savedEmail.value;
       placement.value = savedPlacement.value;
-      wcapPosition.value = savedWcapPosition.value;
     }
   },
   { immediate: true },
@@ -192,52 +215,6 @@ async function saveAssignment() {
     // Shown via api.error.
   }
 }
-
-const wcapOptions = computed(() => [
-  { value: "", label: "Not assigned" },
-  ...wcapPlacementOptions.value,
-]);
-
-const wcapChanged = computed(
-  () => wcapPosition.value !== savedWcapPosition.value,
-);
-
-const wcapPositionName = computed(
-  () =>
-    wcapPlacementOptions.value.find((item) => item.value === wcapPosition.value)
-      ?.label ?? "",
-);
-
-const wcapNote = computed(() => {
-  if (!wcapPosition.value) {
-    return "No position selected — saving removes this banner from Abandoned Cart Lite emails.";
-  }
-
-  const click = props.banner.link === "recovery"
-    ? " — and clicking it restores their cart"
-    : "";
-
-  return `Every recovery email that shows the cart contents renders this banner ${wcapPositionName.value.toLowerCase()}, personalized with each recipient's own name, products and cart total${click}. Only one banner holds this spot; assigning another replaces it.`;
-});
-
-async function saveWcapAssignment() {
-  const wcap = wcapPosition.value ? { position: wcapPosition.value } : null;
-
-  try {
-    await api.request<ApiResponse<CartBanner>>(
-      `cart-banners/${props.banner.id}`,
-      {
-        method: "PUT",
-        body: { ...bannerPayload(), wcap },
-      },
-    );
-
-    open.value = false;
-    emit("saved");
-  } catch {
-    // Error handled by API error state.
-  }
-}
 </script>
 
 <template>
@@ -249,19 +226,19 @@ async function saveWcapAssignment() {
       <DialogContent
         class="ogd:fixed ogd:top-1/2 ogd:left-1/2 ogd:z-99995 ogd:max-h-[85vh] ogd:w-full ogd:max-w-lg ogd:-translate-x-1/2 ogd:-translate-y-1/2 ogd:overflow-y-auto ogd:rounded-[20px] ogd:border! ogd:border-gray-100! ogd:bg-white ogd:p-6 ogd:shadow-xl ogd:motion-safe:data-[state=open]:animate-dialog-in ogd:motion-safe:data-[state=closed]:animate-dialog-out focus:ogd:outline-none"
       >
-        <!-- FunnelKit mode: banner-specific merge tag + steps. -->
-        <template v-if="mode === INTEGRATION_SLUG_FUNNELKIT">
+        <!-- FunnelKit / Abandoned Cart Lite: banner-specific merge tag + steps. -->
+        <template v-if="isMergeTagMode">
           <DialogTitle
             class="ogd:m-0 ogd:flex ogd:items-center ogd:gap-3 ogd:font-display ogd:text-lg ogd:font-bold ogd:text-gray-900"
           >
             <img
-              :src="funnelKitMark"
+              :src="mergeTagCopy.mark"
               alt=""
               class="ogd:size-10"
               aria-hidden="true"
               fetchpriority="low"
             />
-            Use in FunnelKit Automations
+            {{ mergeTagCopy.title }}
           </DialogTitle>
           <DialogDescription
             class="ogd:mt-1 ogd:mb-0 ogd:text-sm ogd:leading-relaxed ogd:text-gray-500"
@@ -273,8 +250,7 @@ async function saveWcapAssignment() {
             <p
               class="ogd:mt-4 ogd:mb-3 ogd:text-sm ogd:leading-relaxed ogd:text-gray-600"
             >
-              Copy this code and place it wherever you want the banner in your
-              email — it works anywhere in the body.
+              {{ mergeTagCopy.steps }}
             </p>
 
             <div class="ogd:rounded-[14px] ogd:border ogd:border-gray-100 ogd:bg-gray-50 ogd:p-4">
@@ -284,15 +260,13 @@ async function saveWcapAssignment() {
             <p
               class="ogd:mt-4 ogd:mb-0 ogd:rounded-[14px] ogd:border ogd:border-primary/20 ogd:bg-primary-soft ogd:px-3.5 ogd:py-3 ogd:text-[13px] ogd:leading-relaxed ogd:text-gray-600"
             >
-              Every real send renders this banner personalized with the
-              recipient's own name, products and cart total — and clicking it
-              restores their cart. Test emails and builder previews show the
-              canvas defaults.
+              {{ mergeTagCopy.note }}
             </p>
           </template>
 
           <template v-else>
             <p
+              v-if="mode === INTEGRATION_SLUG_FUNNELKIT"
               class="ogd:mt-4 ogd:mb-4 ogd:text-sm ogd:leading-relaxed ogd:text-gray-500"
             >
               Your merge tag is ready — install and activate
@@ -311,6 +285,20 @@ async function saveWcapAssignment() {
                 [ogdynamic_cart_banner id="{{ banner.id }}"]</code
               >
               anywhere shortcodes are processed.
+            </p>
+            <p
+              v-else
+              class="ogd:mt-4 ogd:mb-4 ogd:text-sm ogd:leading-relaxed ogd:text-gray-500"
+            >
+              Your merge tag is ready — install and activate
+              <a
+                class="ogd:font-semibold ogd:text-primary ogd:underline"
+                href="https://wordpress.org/plugins/woocommerce-abandoned-cart/"
+                target="_blank"
+                rel="noreferrer"
+                >Abandoned Cart Lite for WooCommerce</a
+              >
+              to insert it into its abandoned cart reminder emails.
             </p>
           </template>
         </template>
@@ -426,96 +414,6 @@ async function saveWcapAssignment() {
                 target="_blank"
                 rel="noreferrer"
                 >CartBounty</a
-              >
-              to assign this banner to its abandoned cart recovery emails.
-            </p>
-          </template>
-        </template>
-
-        <template v-else>
-          <DialogTitle
-            class="ogd:m-0 ogd:flex ogd:items-center ogd:gap-3 ogd:font-display ogd:text-lg ogd:font-bold ogd:text-gray-900"
-          >
-            <img
-              :src="wcapMark"
-              alt=""
-              class="ogd:size-10"
-              aria-hidden="true"
-              fetchpriority="low"
-            />
-            Use in Abandoned Cart Lite
-          </DialogTitle>
-          <DialogDescription
-            class="ogd:mt-1 ogd:mb-0 ogd:text-sm ogd:leading-relaxed ogd:text-gray-500"
-          >
-            Assign “{{ banner.name }}” to your recovery emails and pick where
-            it renders.
-          </DialogDescription>
-
-          <template v-if="status?.available">
-            <div class="ogd:mt-4">
-              <label
-                class="ogd:mb-1.5 ogd:block ogd:text-[13px] ogd:font-semibold ogd:text-gray-700"
-                for="ogd-wcap-position"
-              >
-                Where in the email
-              </label>
-              <select
-                id="ogd-wcap-position"
-                v-model="wcapPosition"
-                class="ogd-select-chevron ogd:w-full ogd:appearance-none ogd:rounded-full! ogd:border ogd:border-gray-200! ogd:bg-gray-50 ogd:px-5! ogd:py-2.5 ogd:text-[13.5px]! ogd:text-gray-900! ogd:outline-none! ogd:transition ogd:focus:border-primary! ogd:focus:bg-white! ogd:focus:shadow-[0_0_0_3px_rgba(99,91,255,0.12)]"
-              >
-                <option
-                  v-for="option in wcapOptions"
-                  :key="option.value"
-                  :value="option.value"
-                >
-                  {{ option.label }}
-                </option>
-              </select>
-            </div>
-
-            <p
-              class="ogd:mt-4 ogd:mb-0 ogd:text-[13px] ogd:leading-relaxed ogd:text-gray-500"
-            >
-              {{ wcapNote }}
-            </p>
-
-            <!-- Always-mounted polite live region — see the CartBounty
-                 mode's error region for why. -->
-            <span class="ogd:sr-only" role="status">{{ api.error.value }}</span>
-
-            <div
-              v-if="api.error.value"
-              class="ogd:mt-4 ogd:rounded-[14px] ogd:border ogd:border-destructive/25 ogd:bg-destructive/5 ogd:px-3.5 ogd:py-3 ogd:text-destructive"
-            >
-              {{ api.error.value }}
-            </div>
-
-            <div class="ogd:mt-5 ogd:flex ogd:justify-end ogd:gap-2.5">
-              <DialogClose as-child>
-                <AppButton variant="secondary"> Cancel </AppButton>
-              </DialogClose>
-              <AppButton
-                :disabled="!wcapChanged || api.loading.value"
-                @click="saveWcapAssignment"
-              >
-                {{ api.loading.value ? "Saving…" : "Save assignment" }}
-              </AppButton>
-            </div>
-          </template>
-
-          <template v-else>
-            <p
-              class="ogd:mt-4 ogd:mb-4 ogd:text-sm ogd:leading-relaxed ogd:text-gray-500"
-            >
-              Install and activate
-              <a
-                class="ogd:font-semibold ogd:text-primary ogd:underline"
-                href="https://wordpress.org/plugins/woocommerce-abandoned-cart/"
-                target="_blank"
-                rel="noreferrer"
-                >Abandoned Cart Lite for WooCommerce</a
               >
               to assign this banner to its abandoned cart recovery emails.
             </p>

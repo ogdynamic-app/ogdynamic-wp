@@ -10,7 +10,6 @@ namespace OGDynamic\Controllers;
 use OGDynamic\CartBanners;
 use OGDynamic\Integrations\CartBannerSources;
 use OGDynamic\Integrations\IntegrationManager;
-use OGDynamic\Integrations\WcapIntegration;
 use OGDynamic\RestController;
 use WP_REST_Request;
 use WP_REST_Server;
@@ -177,10 +176,6 @@ class CartBannersController {
 				? self::sanitize_assignment( $request->get_param( 'cartbounty' ) )
 				: ( $existing['cartbounty'] ?? null );
 
-			$wcap = $request->has_param( 'wcap' )
-				? self::sanitize_wcap_assignment( $request->get_param( 'wcap' ) )
-				: ( $existing['wcap'] ?? null );
-
 			$image_type = self::image_type_from_request( $request, $existing );
 
 			$variant_id = $request->has_param( 'variant_id' )
@@ -208,7 +203,6 @@ class CartBannersController {
 			'border_radius' => $border_radius,
 			'map'           => $map,
 			'cartbounty'    => $cartbounty,
-			'wcap'          => $wcap,
 		);
 	}
 
@@ -236,20 +230,6 @@ class CartBannersController {
 			'email'     => $email,
 			'placement' => $placement,
 		);
-	}
-
-	protected static function sanitize_wcap_assignment( $value ): ?array {
-		if ( ! is_array( $value ) ) {
-			return null;
-		}
-
-		$position = isset( $value['position'] ) ? sanitize_key( (string) $value['position'] ) : '';
-
-		if ( ! isset( WcapIntegration::PLACEMENTS[ $position ] ) ) {
-			return null;
-		}
-
-		return array( 'position' => $position );
 	}
 
 	protected static function args_schema(): array {
@@ -339,10 +319,6 @@ class CartBannersController {
 				'required'          => false,
 				'validate_callback' => array( self::class, 'validate_assignment' ),
 			),
-			'wcap'          => array(
-				'required'          => false,
-				'validate_callback' => array( self::class, 'validate_wcap_assignment' ),
-			),
 		);
 	}
 
@@ -357,17 +333,6 @@ class CartBannersController {
 	public static function validate_variant_slug( $value ): bool {
 		// The SaaS's variant slug shape (CanvasRules::VARIANT_SLUG_REGEX).
 		return '' === $value || ( is_string( $value ) && 1 === preg_match( '/^[a-z0-9](?:[a-z0-9_-]{0,28}[a-z0-9])?$/', $value ) );
-	}
-
-	public static function validate_wcap_assignment( $value ): bool {
-		if ( null === $value || array() === $value ) {
-			return true;
-		}
-
-		return is_array( $value )
-			&& isset( $value['position'] )
-			&& is_string( $value['position'] )
-			&& isset( WcapIntegration::PLACEMENTS[ $value['position'] ] );
 	}
 
 	public static function validate_assignment( $value ): bool {
