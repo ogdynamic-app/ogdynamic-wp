@@ -59,11 +59,16 @@ class WcapIntegration implements Integration {
 	 * Tyche replaces only its own merge codes, so a pasted
 	 * `{{ogd_cart_banner_{id}}}` survives in the template body until we swap
 	 * it in — and both of its send modes (plain and WooCommerce-template)
-	 * end in core's wp_mail(), which is where the swap happens.
+	 * end in core's wp_mail(), which is where the swap happens. The admin
+	 * "preview email" screens never get that far: wcal_preview_emails()
+	 * reads the saved body straight from Tyche's table, swaps only its own
+	 * merge codes and echoes the HTML with no filter — so the swap happens
+	 * by buffering that output instead.
 	 */
 	public static function init(): void {
 		add_filter( 'wcal_abandoned_cart_email_content_cart.link', array( Sources::class, 'capture' ), 10, 3 );
 		add_filter( 'wp_mail', array( self::class, 'render_tags' ) );
+		add_action( 'admin_init', array( self::class, 'buffer_preview' ), 9 );
 	}
 
 	public static function resolvable_sources(): array {
@@ -160,6 +165,50 @@ class WcapIntegration implements Integration {
 				'margin_bottom' => (int) ( $banner['margin_bottom'] ?? 0 ),
 			)
 		);
+	}
+
+	/**
+	 * Wrap Tyche's email preview output so our merge tags render there too.
+	 *
+	 * `wcal_preview_emails()` (admin_init, priority 10) prints the preview
+	 * and exit()s — no filter to hang a render on — so this opens an output
+	 * buffer before it runs, and PHP flushes the buffer through the callback
+	 * at the exit. Only the two preview GET params are checked; Tyche's own
+	 * handler enforces the nonce and capability, and its "Security check"
+	 * die passes through the callback unchanged.
+	 */
+	public static function buffer_preview(): void {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- presence check only; Tyche's own handler gates this request.
+		if ( ! isset( $_GET['wcal_preview_mail'] ) && ! isset( $_GET['wcal_preview_woocommerce_mail'] ) ) {
+			return;
+		}
+
+		ob_start( array( self::class, 'render_preview' ) );
+	}
+
+	/**
+	 * Output-buffer callback for the preview screens. They fire no cron
+	 * filters, so no capture exists — the banner renders its designed
+	 * defaults, unlinked, exactly like the send-test mail. A failed
+	 * replacement must never blank the preview.
+	 *
+	 * @param string $html The buffered preview page.
+	 * @return string The page, tags replaced.
+	 */
+	public static function render_preview( string $html ): string {
+		if ( false === stripos( $html, self::TAG_PREFIX ) ) {
+			return $html;
+		}
+
+		$rendered = preg_replace_callback(
+			self::TAG_PATTERN,
+			static function ( array $matches ): string {
+				return self::render_tag( strtolower( $matches[1] ), null );
+			},
+			$html
+		);
+
+		return is_string( $rendered ) ? $rendered : $html;
 	}
 
 	/**
