@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Requires WordPress 7.0 or higher
+- **Directory SEO**: plugin renamed to "ogdynamic – Open Graph Image Generator, Social Media Images & Email Banners" (readme + main file header), readme rewritten to lead with image generation — new "What can you generate?" section (OG images, Twitter/X cards, social media images, banners, animated GIFs, conditional images, email images), tags now `open graph, og image, image generator, social media, abandoned cart` (5-tag directory cap), short description leads with "Open Graph image generator", and four new FAQ entries (what an OG image is, AI vs template rendering, GIF generation, email images). Name-match is the dominant wp.org search signal: "Open Graph Image Generator" as a contiguous phrase targets the queries we currently rank #17/#41/#62 on with <10 installs
 
 ### Added
 - **Billing page**: the dashboard gets a **Billing** button opening a `/billing` page that shows the account's current ogdynamic plan — status, price and billing interval, and the current billing period — from the cloud API's `GET v1/billing` (prices render in the plan's currency). Its **Manage billing** button — and the no-plan state's **View plans** prompt — link to the account's billing page at `https://ogdynamic.com/billing`
