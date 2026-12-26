@@ -77,14 +77,14 @@ const mergeTagCopy = computed(() => {
         title: "Use in Abandoned Cart Lite",
         steps:
           "Copy this code, then in Abandoned Cart Lite open the email template that should show the banner — Abandoned Carts → Email Templates — and paste it wherever you want the banner. Paste it into every reminder email that should show it.",
-        note: `Every real reminder renders this banner personalized with the recipient's own name, products and cart total${click}. Abandoned Cart Lite's test email shows the canvas defaults.`,
+        note: `Every real reminder renders this banner personalized with the recipient's own name, products and cart total${click}. The email preview and test email show the banner's default design.`,
       }
     : {
         mark: funnelKitMark,
         title: "Use in FunnelKit Automations",
         steps:
           "Copy this code and place it wherever you want the banner in your email — it works anywhere in the body.",
-        note: `Every real send renders this banner personalized with the recipient's own name, products and cart total${click}. Test emails and builder previews show the canvas defaults.`,
+        note: `Every real send renders this banner personalized with the recipient's own name, products and cart total${click}. Test emails and builder previews show the banner's default design.`,
       };
 });
 
