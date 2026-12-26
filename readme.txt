@@ -4,7 +4,7 @@ Tags: open graph, og image, image generator, social media, abandoned cart
 Requires at least: 7.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.6.0
+Stable tag: 0.7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -203,6 +203,16 @@ Yes. The ogdynamic Canvas Image block works with any public canvas in your accou
 
 == Changelog ==
 
+= 0.7.0 =
+* New: Cart banners support every ogdynamic image type — canvases (including variant designs), slideshows (animated GIF), and rule sets (condition-based images). Banners saved before this change keep working as canvas banners
+* New: the Canvas Image block supports every image type too — variant designs nested under their canvas in the picker, slideshow and rule-set fields loading into the editor, and the generated GIF saved straight to the media library
+* New: Abandoned Cart Lite for WooCommerce (Tyche) integration — paste a banner's merge tag into any Tyche email template; the banner renders personalized at send time, and Tyche's email preview and test emails show it too
+* New: Billing page in the dashboard — your ogdynamic plan, price, billing interval and current billing period, with a link to manage billing
+* Renamed to "ogdynamic – Open Graph Image Generator, Social Media Images & Email Banners" — the directory listing now leads with image generation
+* The Canvas Image block's image format selector is removed: Generate saves the render service's default format (PNG for canvases and rule sets, the animated GIF for slideshows). Blocks saved with another format keep rendering their saved image
+* Requires WordPress 7.0 or higher; tested up to 7.2
+* Fixes: the block editor's canvas fields failing to load, clearing a banner's CartBounty assignment through the REST API, and the banner editor keeping the previous banner's form when switching banners
+
 = 0.6.0 =
 * New: Cart Recovery Banners — personalized banner images for your abandoned cart emails. Every recipient sees their own name, cart total and first product in the banner, and clicking it restores their cart
 * Works with FunnelKit Automations: each banner gets its own merge tag to paste anywhere in an email body; the banner renders at open time from the ogdynamic CDN, so nothing is downloaded or stored on your server
@@ -249,6 +259,9 @@ Yes. The ogdynamic Canvas Image block works with any public canvas in your accou
 * Multisite support
 
 == Upgrade Notice ==
+
+= 0.7.0 =
+Cart banners and the Canvas Image block now support all ogdynamic image types (canvas variants, animated slideshows, rule sets), a new Abandoned Cart Lite integration joins FunnelKit and CartBounty, and the listing is renamed to lead with image generation. Saved banners and blocks keep working.
 
 = 0.5.0 =
 Fixes the HTML entity artifacts some generated OG images showed instead of real characters (mainly feed-imported posts). Updating fixes existing posts automatically — no re-import needed.
