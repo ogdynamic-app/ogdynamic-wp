@@ -3,6 +3,7 @@ import { computed, shallowRef } from "vue";
 import { isConnected } from "../state/connection";
 import { useOgdConnection } from "../composables/useOgdConnection";
 import AppButton from "../components/AppButton.vue";
+import FeatureCard from "../components/FeatureCard.vue";
 
 const connection = useOgdConnection();
 const success = shallowRef("");
@@ -129,139 +130,113 @@ async function disconnect() {
       <p
         class="ogd:mt-2 ogd:text-[15px] ogd:leading-relaxed ogd:text-gray-500"
       >
-        Once connected, you can create and manage dynamic Open Graph image templates for your store and content.
+        Once connected, you can create dynamic Open Graph images for your store and content, embed them in posts with the image block, and personalize cart recovery banners in your emails.
       </p>
 
       <div
         class="ogd:mt-6 ogd:grid ogd:grid-cols-1 ogd:gap-4 ogd:sm:grid-cols-2"
       >
-        <div
-          class="ogd:rounded-[14px] ogd:border ogd:border-gray-200 ogd:bg-white ogd:p-5"
+        <FeatureCard
+          title="Product Templates"
+          description="Create branded social previews for products with price, image, discount, and key specs."
+          accent="ogd:bg-sky-500/10 ogd:text-sky-600"
         >
-          <div
-            class="ogd:mb-3 ogd:flex ogd:h-10 ogd:w-10 ogd:items-center ogd:justify-center ogd:rounded-lg ogd:bg-sky-500/10 ogd:text-sky-600"
-          >
-            <svg
-              class="ogd:size-5"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-              <circle cx="8.5" cy="8.5" r="1.5" />
-              <line x1="21" y1="15" x2="8" y2="8" />
-            </svg>
-          </div>
-          <h3
-            class="ogd:font-display ogd:text-base ogd:font-semibold ogd:text-gray-900"
-          >
-            Product Templates
-          </h3>
-          <p
-            class="ogd:mt-2 ogd:text-[13px] ogd:leading-relaxed ogd:text-gray-500"
-          >
-            Create branded social previews for products with price, image, discount, and key specs.
-          </p>
-        </div>
+          <template #icon>
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+            <circle cx="8.5" cy="8.5" r="1.5" />
+            <line x1="21" y1="15" x2="8" y2="8" />
+          </template>
+        </FeatureCard>
 
-        <div
-          class="ogd:rounded-[14px] ogd:border ogd:border-gray-200 ogd:bg-white ogd:p-5"
+        <FeatureCard
+          title="Blog & Articles"
+          description="Generate dynamic Open Graph images for blog posts with title, author, and metadata."
+          accent="ogd:bg-violet-500/10 ogd:text-violet-600"
         >
-          <div
-            class="ogd:mb-3 ogd:flex ogd:h-10 ogd:w-10 ogd:items-center ogd:justify-center ogd:rounded-lg ogd:bg-violet-500/10 ogd:text-violet-600"
-          >
-            <svg
-              class="ogd:size-5"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
-              <line x1="4" y1="22" x2="4" y2="15" />
-            </svg>
-          </div>
-          <h3
-            class="ogd:font-display ogd:text-base ogd:font-semibold ogd:text-gray-900"
-          >
-            Blog & Articles
-          </h3>
-          <p
-            class="ogd:mt-2 ogd:text-[13px] ogd:leading-relaxed ogd:text-gray-500"
-          >
-            Generate dynamic Open Graph images for blog posts with title, author, and metadata.
-          </p>
-        </div>
+          <template #icon>
+            <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+            <line x1="4" y1="22" x2="4" y2="15" />
+          </template>
+        </FeatureCard>
 
-        <div
-          class="ogd:rounded-[14px] ogd:border ogd:border-gray-200 ogd:bg-white ogd:p-5"
+        <FeatureCard
+          title="Reusable Templates"
+          description="Design once and reuse across your entire catalog for consistent branding."
+          accent="ogd:bg-amber-500/10 ogd:text-amber-600"
         >
-          <div
-            class="ogd:mb-3 ogd:flex ogd:h-10 ogd:w-10 ogd:items-center ogd:justify-center ogd:rounded-lg ogd:bg-amber-500/10 ogd:text-amber-600"
-          >
-            <svg
-              class="ogd:size-5"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <circle cx="12" cy="12" r="10" />
-              <path d="M8 14s1.5 2 4 2 4-2 4-2" />
-              <line x1="9" y1="9" x2="9.01" y2="9" />
-              <line x1="15" y1="9" x2="15.01" y2="9" />
-            </svg>
-          </div>
-          <h3
-            class="ogd:font-display ogd:text-base ogd:font-semibold ogd:text-gray-900"
-          >
-            Reusable Templates
-          </h3>
-          <p
-            class="ogd:mt-2 ogd:text-[13px] ogd:leading-relaxed ogd:text-gray-500"
-          >
-            Design once and reuse across your entire catalog for consistent branding.
-          </p>
-        </div>
+          <template #icon>
+            <circle cx="12" cy="12" r="10" />
+            <path d="M8 14s1.5 2 4 2 4-2 4-2" />
+            <line x1="9" y1="9" x2="9.01" y2="9" />
+            <line x1="15" y1="9" x2="15.01" y2="9" />
+          </template>
+        </FeatureCard>
 
-        <div
-          class="ogd:rounded-[14px] ogd:border ogd:border-gray-200 ogd:bg-white ogd:p-5"
+        <FeatureCard
+          title="Cross-Platform"
+          description="Automatically optimize previews for X, LinkedIn, Facebook, Slack, and iMessage."
+          accent="ogd:bg-emerald-500/10 ogd:text-emerald-600"
         >
-          <div
-            class="ogd:mb-3 ogd:flex ogd:h-10 ogd:w-10 ogd:items-center ogd:justify-center ogd:rounded-lg ogd:bg-emerald-500/10 ogd:text-emerald-600"
-          >
-            <svg
-              class="ogd:size-5"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <circle cx="12" cy="12" r="10" />
-              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-              <path d="M2 12h20" />
-            </svg>
-          </div>
-          <h3
-            class="ogd:font-display ogd:text-base ogd:font-semibold ogd:text-gray-900"
-          >
-            Cross-Platform
-          </h3>
-          <p
-            class="ogd:mt-2 ogd:text-[13px] ogd:leading-relaxed ogd:text-gray-500"
-          >
-            Automatically optimize previews for X, LinkedIn, Facebook, Slack, and iMessage.
-          </p>
-        </div>
+          <template #icon>
+            <circle cx="12" cy="12" r="10" />
+            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+            <path d="M2 12h20" />
+          </template>
+        </FeatureCard>
+
+        <FeatureCard
+          title="Content Image Block"
+          description="Embed dynamic images anywhere in your posts with the ogdynamic block — mapped fields, live preview, and one-click save to the media library."
+          accent="ogd:bg-teal-500/10 ogd:text-teal-600"
+        >
+          <template #icon>
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+            <line x1="3" y1="9" x2="21" y2="9" />
+            <line x1="9" y1="21" x2="9" y2="9" />
+          </template>
+        </FeatureCard>
+
+        <FeatureCard
+          title="Cart Recovery Banners"
+          description="Personalized abandoned-cart email banners with each recipient's name, products, and total — for FunnelKit Automations, CartBounty, and Abandoned Cart Lite."
+          accent="ogd:bg-rose-500/10 ogd:text-rose-600"
+        >
+          <template #icon>
+            <circle cx="9" cy="21" r="1" />
+            <circle cx="20" cy="21" r="1" />
+            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+          </template>
+        </FeatureCard>
+
+        <FeatureCard
+          title="Slideshows & Rule Sets"
+          description="Go beyond static canvases — animated GIF slideshows and condition-based rule sets serve a different image per visitor or outcome."
+          accent="ogd:bg-cyan-500/10 ogd:text-cyan-600"
+        >
+          <template #icon>
+            <path d="M12 2 2 7l10 5 10-5-10-5z" />
+            <path d="m2 17 10 5 10-5" />
+            <path d="m2 12 10 5 10-5" />
+          </template>
+        </FeatureCard>
+
+        <FeatureCard
+          title="Custom Fields & ACF"
+          description="Feed images from more than titles — map Advanced Custom Fields groups, WooCommerce product data, and post or term fields."
+          accent="ogd:bg-indigo-500/10 ogd:text-indigo-600"
+        >
+          <template #icon>
+            <line x1="4" y1="21" x2="4" y2="14" />
+            <line x1="4" y1="10" x2="4" y2="3" />
+            <line x1="12" y1="21" x2="12" y2="12" />
+            <line x1="12" y1="8" x2="12" y2="3" />
+            <line x1="20" y1="21" x2="20" y2="16" />
+            <line x1="20" y1="12" x2="20" y2="3" />
+            <line x1="1" y1="14" x2="7" y2="14" />
+            <line x1="9" y1="8" x2="15" y2="8" />
+            <line x1="17" y1="16" x2="23" y2="16" />
+          </template>
+        </FeatureCard>
       </div>
     </div>
   </section>
