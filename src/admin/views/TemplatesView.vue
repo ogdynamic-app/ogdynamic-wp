@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from "vue";
 import { RouterLink } from "vue-router";
 import { useOgdApi } from "../composables/useOgdApi";
-import type { PostTypeOption } from "../types";
+import type { PostTypeOption, TemplatesResponse } from "../types";
 
 import defaultIcon from "../assets/icons/default.svg?raw";
 import postIcon from "../assets/icons/post.svg?raw";
@@ -15,11 +15,6 @@ import tagIcon from "../assets/icons/tag.svg?raw";
 import authorIcon from "../assets/icons/author.svg?raw";
 import dateIcon from "../assets/icons/date.svg?raw";
 import searchIcon from "../assets/icons/search.svg?raw";
-
-type TemplatesResponse = {
-  data: PostTypeOption[];
-  templates: string[];
-};
 
 const wordpressApi = useOgdApi();
 const activatedTemplates = ref<string[]>([]);

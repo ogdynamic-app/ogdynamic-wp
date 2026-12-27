@@ -10,7 +10,6 @@ namespace OGDynamic\Controllers;
 use OGDynamic\CartBanners;
 use OGDynamic\Integrations\CartBannerSources;
 use OGDynamic\Integrations\IntegrationManager;
-use OGDynamic\Integrations\WcapIntegration;
 use OGDynamic\RestController;
 use WP_REST_Request;
 use WP_REST_Server;
@@ -177,15 +176,24 @@ class CartBannersController {
 				? self::sanitize_assignment( $request->get_param( 'cartbounty' ) )
 				: ( $existing['cartbounty'] ?? null );
 
-			$wcap = $request->has_param( 'wcap' )
-				? self::sanitize_wcap_assignment( $request->get_param( 'wcap' ) )
-				: ( $existing['wcap'] ?? null );
+			$image_type = self::image_type_from_request( $request, $existing );
+
+			$variant_id = $request->has_param( 'variant_id' )
+				? (string) $request->get_param( 'variant_id' )
+				: (string) ( $existing['variant_id'] ?? '' );
+
+			$variant_slug = $request->has_param( 'variant_slug' )
+				? (string) $request->get_param( 'variant_slug' )
+				: (string) ( $existing['variant_slug'] ?? '' );
 
 		return array(
 			'id'            => '',
 			'name'          => mb_substr( $name, 0, 120 ),
-			'canvas_id'     => sanitize_text_field( (string) $request->get_param( 'canvas_id' ) ),
-			'canvas_name'   => mb_substr( sanitize_text_field( (string) $request->get_param( 'canvas_name' ) ), 0, 200 ),
+			'image_id'      => sanitize_text_field( (string) $request->get_param( 'image_id' ) ),
+			'image_type'    => $image_type,
+			'image_name'    => mb_substr( sanitize_text_field( (string) $request->get_param( 'image_name' ) ), 0, 200 ),
+			'variant_id'    => $variant_id,
+			'variant_slug'  => $variant_slug,
 			'width'         => absint( $request->get_param( 'width' ) ),
 			'height'        => absint( $request->get_param( 'height' ) ),
 			'link'          => $link,
@@ -195,8 +203,15 @@ class CartBannersController {
 			'border_radius' => $border_radius,
 			'map'           => $map,
 			'cartbounty'    => $cartbounty,
-			'wcap'          => $wcap,
 		);
+	}
+
+	protected static function image_type_from_request( WP_REST_Request $request, ?array $existing ): int {
+		if ( $request->has_param( 'image_type' ) ) {
+			return (int) $request->get_param( 'image_type' );
+		}
+
+		return (int) ( $existing['image_type'] ?? CartBanners::IMAGE_TYPE_CANVAS );
 	}
 
 	protected static function sanitize_assignment( $value ): ?array {
@@ -217,45 +232,53 @@ class CartBannersController {
 		);
 	}
 
-	protected static function sanitize_wcap_assignment( $value ): ?array {
-		if ( ! is_array( $value ) ) {
-			return null;
-		}
-
-		$position = isset( $value['position'] ) ? sanitize_key( (string) $value['position'] ) : '';
-
-		if ( ! isset( WcapIntegration::PLACEMENTS[ $position ] ) ) {
-			return null;
-		}
-
-		return array( 'position' => $position );
-	}
-
 	protected static function args_schema(): array {
 		return array(
 			'name'          => array(
 				'required'          => true,
 				'sanitize_callback' => 'sanitize_text_field',
 			),
-			'canvas_id'     => array(
+			// A SaaS image id — the canvas's, slideshow's, or rule set's own
+			// id (the `images` table keys every type by the pointed-at row).
+			'image_id'      => array(
 				'required'          => true,
 				'validate_callback' => array( TemplatesController::class, 'validate_template_id' ),
 				'sanitize_callback' => array( TemplatesController::class, 'sanitize_template_id' ),
 			),
-			'canvas_name'   => array(
+			'image_type'    => array(
+				'required'          => false,
+				'validate_callback' => array( self::class, 'validate_image_type' ),
+				'sanitize_callback' => 'absint',
+			),
+			'image_name'    => array(
 				'required'          => false,
 				'sanitize_callback' => 'sanitize_text_field',
+			),
+			// The variant design a canvas banner renders: its canvas id
+			// (ULID, for the fields endpoint) and its slug (the
+			// `?_variant={slug}` selector). Empty = the base design.
+			'variant_id'    => array(
+				'required'          => false,
+				'validate_callback' => array( self::class, 'validate_variant_id' ),
+				'sanitize_callback' => array( TemplatesController::class, 'sanitize_template_id' ),
+			),
+			'variant_slug'  => array(
+				'required'          => false,
+				'validate_callback' => array( self::class, 'validate_variant_slug' ),
+				'sanitize_callback' => 'sanitize_key',
 			),
 			'width'         => array(
 				'required' => false,
 				'type'     => 'integer',
-				'minimum'  => 1,
+				// 0 = no dimensions (slideshows and rule sets carry none);
+				// canvases store their real size.
+				'minimum'  => 0,
 				'maximum'  => 10000,
 			),
 			'height'        => array(
 				'required' => false,
 				'type'     => 'integer',
-				'minimum'  => 1,
+				'minimum'  => 0,
 				'maximum'  => 10000,
 			),
 			'link'          => array(
@@ -296,22 +319,20 @@ class CartBannersController {
 				'required'          => false,
 				'validate_callback' => array( self::class, 'validate_assignment' ),
 			),
-			'wcap'          => array(
-				'required'          => false,
-				'validate_callback' => array( self::class, 'validate_wcap_assignment' ),
-			),
 		);
 	}
 
-	public static function validate_wcap_assignment( $value ): bool {
-		if ( null === $value || array() === $value ) {
-			return true;
-		}
+	public static function validate_image_type( $value ): bool {
+		return in_array( (int) $value, array( CartBanners::IMAGE_TYPE_CANVAS, CartBanners::IMAGE_TYPE_SLIDESHOW, CartBanners::IMAGE_TYPE_RULE_SET ), true );
+	}
 
-		return is_array( $value )
-			&& isset( $value['position'] )
-			&& is_string( $value['position'] )
-			&& isset( WcapIntegration::PLACEMENTS[ $value['position'] ] );
+	public static function validate_variant_id( $value ): bool {
+		return '' === $value || TemplatesController::validate_template_id( $value );
+	}
+
+	public static function validate_variant_slug( $value ): bool {
+		// The SaaS's variant slug shape (CanvasRules::VARIANT_SLUG_REGEX).
+		return '' === $value || ( is_string( $value ) && 1 === preg_match( '/^[a-z0-9](?:[a-z0-9_-]{0,28}[a-z0-9])?$/', $value ) );
 	}
 
 	public static function validate_assignment( $value ): bool {

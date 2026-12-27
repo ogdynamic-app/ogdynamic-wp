@@ -1,38 +1,23 @@
 <script setup lang="ts">
 import { computed, reactive, ref, shallowRef, watch, onMounted } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
-import type { CursorPage, OGDCanvas, OGDCanvasSummary } from "../types";
+import type {
+  ApiResponse,
+  CursorPage,
+  DeleteResponse,
+  FieldOption,
+  MappingSourceOption,
+  OGDCanvas,
+  OGDCanvasSummary,
+  SearchableSelectOption,
+  TemplateDetailResponse,
+  TemplateMapping,
+} from "../types";
 import { useOgdApi } from "../composables/useOgdApi";
 import { useOgdCloudApi } from "../composables/useOgdCloudApi";
 import FormField from "../components/forms/FormField.vue";
 import SearchableSelectInput from "../components/forms/SearchableSelectInput.vue";
 import AppButton from "../components/AppButton.vue";
-
-type FieldOption = {
-  key: string;
-  label: string;
-  type?: string;
-};
-
-type MappingSourceOption = {
-  key: string;
-  label: string;
-  /** Dropdown section the source is listed under (e.g. its ACF field group). */
-  group?: string;
-  /** Pill shown next to the label (e.g. "ACF"). */
-  badge?: string;
-  multi?: boolean;
-};
-
-type TemplateMapping = {
-  template_id: string;
-  width: number;
-  height: number;
-  map: Array<{
-    attr_key: string;
-    key: string;
-  }>;
-};
 
 const OG_IMAGE_WIDTH = 1200;
 const OG_IMAGE_HEIGHT = 630;
@@ -115,7 +100,7 @@ const fields = computed<FieldOption[]>(() => {
 const isOgSize = (c: OGDCanvasSummary): boolean =>
   c.width === OG_IMAGE_WIDTH && c.height === OG_IMAGE_HEIGHT;
 
-const selectorOptions = computed(() => {
+const selectorOptions = computed<SearchableSelectOption[]>(() => {
   const options = canvases.value.map((c) => ({
     label: c.name,
     value: c.id,
@@ -139,7 +124,7 @@ const selectorOptions = computed(() => {
   return [{ label: "Select your canvas", value: "" }, ...options];
 });
 
-const sourceOptions = computed(() => [
+const sourceOptions = computed<SearchableSelectOption[]>(() => [
   { value: "", label: "Do not override" },
   ...mappingSources.value
     // Canvas render URLs take flat string params only, so multi-value
@@ -164,10 +149,9 @@ watch(
 async function loadSavedMapping() {
   isLoading.value = true;
   try {
-    const payload = await wordpressApi.request<{
-      data: Partial<TemplateMapping>;
-      sources: MappingSourceOption[];
-    }>(`templates/${postType.value}`);
+    const payload = await wordpressApi.request<TemplateDetailResponse>(
+      `templates/${postType.value}`,
+    );
 
     mappingSources.value = payload.sources;
 
@@ -288,7 +272,7 @@ async function loadCanvas(canvasId: string, seq: number) {
 
 async function save() {
   try {
-    await wpDeleteApi.request<{ data: TemplateMapping }>(
+    await wpDeleteApi.request<ApiResponse<TemplateMapping>>(
       `templates/${postType.value}`,
       {
         method: "PUT",
@@ -304,7 +288,7 @@ async function save() {
 
 async function deactivate() {
   try {
-    await wpDeleteApi.request<{ data: [] }>(`templates/${postType.value}`, {
+    await wpDeleteApi.request<DeleteResponse>(`templates/${postType.value}`, {
       method: "DELETE",
     });
     await router.push("/templates");

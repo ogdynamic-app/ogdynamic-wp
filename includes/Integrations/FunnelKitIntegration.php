@@ -79,7 +79,7 @@ class FunnelKitIntegration implements Integration {
 		}
 
 		foreach ( CartBanners::get_all() as $banner ) {
-			if ( empty( $banner['id'] ) || empty( $banner['canvas_id'] ) ) {
+			if ( empty( $banner['id'] ) || empty( $banner['image_id'] ) ) {
 				continue;
 			}
 

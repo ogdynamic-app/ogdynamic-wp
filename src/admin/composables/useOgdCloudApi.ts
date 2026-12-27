@@ -1,18 +1,8 @@
 import { readonly, ref } from "vue";
 import axios, { AxiosError, type AxiosRequestConfig } from "axios";
 import { apiKey, setApiKey } from "../state/connection";
+import type { ApiErrorResponse, ConnectionResponse } from "../types";
 import { useOgdApi } from "./useOgdApi";
-
-type ApiErrorResponse = {
-  message?: string;
-};
-
-type ConnectionResponse = {
-  data: {
-    connected: boolean;
-    api_key: string;
-  };
-};
 
 const ogdApi = useOgdApi();
 const client = axios.create({

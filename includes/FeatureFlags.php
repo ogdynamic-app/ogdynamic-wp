@@ -16,8 +16,6 @@ class FeatureFlags {
 
 	public const OG_DEFAULT = 8;
 
-	public const WCAP = 16;
-
 	private const OPTION_KEY = 'unused_features';
 
 	private const PREFIXES = array(

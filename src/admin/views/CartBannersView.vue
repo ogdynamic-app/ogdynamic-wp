@@ -2,8 +2,10 @@
 import { computed, onMounted, ref, shallowRef } from "vue";
 import { RouterLink } from "vue-router";
 import type {
+  BannerIntegration,
   CartBanner,
   CartBannersPayload,
+  DeleteResponse,
   IntegrationMode,
   IntegrationStatus,
 } from "../types";
@@ -11,6 +13,7 @@ import {
   INTEGRATION_SLUG_CARTBOUNTY,
   INTEGRATION_SLUG_FUNNELKIT,
   INTEGRATION_SLUG_WCAP,
+  imageTypeLabel,
 } from "../types";
 import { useOgdApi } from "../composables/useOgdApi";
 import UseBannerDialog from "../components/UseBannerDialog.vue";
@@ -76,16 +79,22 @@ function linkLabel(banner: CartBanner): string {
   return banner.link === "none" ? "No link" : "Custom link";
 }
 
-/** Integrations a banner is concretely wired into, shown as card badges. */
-type BannerIntegration = {
-  label: string;
-  detail: string;
-};
+/** Card label: the image name, prefixed with the type for non-canvas images. */
+function imageLabel(banner: CartBanner): string {
+  const name = banner.image_name || "Image";
+  const type = imageTypeLabel(banner.image_type);
 
+  return type === "Canvas" ? name : `${type} · ${name}`;
+}
+
+/**
+ * Integrations a banner is concretely wired into, shown as card badges.
+ * FunnelKit and Abandoned Cart Lite take a pasted merge tag for every
+ * banner, so only CartBounty assignments are per-banner wiring.
+ */
 function bannerIntegrations(banner: CartBanner): BannerIntegration[] {
   const list: BannerIntegration[] = [];
 
-  // Only concrete per-banner wiring is badged.
   const assignment = banner.cartbounty;
 
   if (assignment && cartBounty.value?.available) {
@@ -101,19 +110,6 @@ function bannerIntegrations(banner: CartBanner): BannerIntegration[] {
       detail: [email?.name, placement?.label.toLowerCase()]
         .filter(Boolean)
         .join(" · "),
-    });
-  }
-
-  const wcapAssignment = banner.wcap;
-
-  if (wcapAssignment && wcap.value?.available) {
-    const position = wcap.value.placements?.find(
-      (item) => item.value === wcapAssignment.position,
-    );
-
-    list.push({
-      label: "Abandoned Cart Lite",
-      detail: position?.label.toLowerCase() ?? "",
     });
   }
 
@@ -143,7 +139,7 @@ async function remove(banner: CartBanner) {
   confirmingDelete.value = "";
 
   try {
-    await deleteApi.request<{ data: [] }>(`cart-banners/${banner.id}`, {
+    await deleteApi.request<DeleteResponse>(`cart-banners/${banner.id}`, {
       method: "DELETE",
     });
     banners.value = banners.value.filter((item) => item.id !== banner.id);
@@ -250,8 +246,9 @@ onMounted(() => {
         <p
           class="ogd:mb-5 ogd:mt-0 ogd:text-center! ogd:text-sm ogd:leading-relaxed ogd:text-gray-500"
         >
-          Pick a canvas, map its fields to cart and customer data, and drop
-          the banner into your abandoned cart emails.
+          Pick an image — canvas, slideshow, or rule set — map its fields to
+          cart and customer data, and drop the banner into your abandoned cart
+          emails.
         </p>
         <AppButton size="lg" to="/cart-banners/new">
           Create your first banner
@@ -284,7 +281,7 @@ onMounted(() => {
                 </span>
               </div>
               <p class="ogd:text-sm ogd:text-gray-500">
-                {{ banner.canvas_name || "Canvas" }}
+                {{ imageLabel(banner) }}
                 <span v-if="banner.width && banner.height">
                   · {{ banner.width }}×{{ banner.height }}</span
                 >
@@ -342,19 +339,6 @@ onMounted(() => {
                     aria-hidden="true"
                   />
                   Use in Abandoned Cart Lite
-                  <svg
-                    v-if="banner.wcap"
-                    class="ogd:size-3.5 ogd:text-success-text"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2.5"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M20 6 9 17l-5-5" />
-                  </svg>
                 </AppButton>
               </div>
             </div>

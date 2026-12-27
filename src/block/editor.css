@@ -63,3 +63,36 @@
   color: #757575;
   font-size: 12px;
 }
+
+.ogd-block__option {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ogd-block__option--indent {
+  padding-left: 16px;
+}
+
+.ogd-block__option-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ogd-block__option-badge {
+  flex: none;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #f0f0f1;
+  color: #50575e;
+  font-size: 10px;
+  line-height: 16px;
+}
+
+.ogd-block__option-description {
+  flex: none;
+  color: #757575;
+  font-size: 11px;
+}
