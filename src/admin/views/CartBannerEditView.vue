@@ -27,6 +27,7 @@ import {
 } from "../types";
 import { useOgdApi } from "../composables/useOgdApi";
 import { useOgdCloudApi } from "../composables/useOgdCloudApi";
+import { useLoadingAnnouncement } from "../composables/useLoadingAnnouncement";
 import { bannerPreviewUrl } from "../bannerPreview";
 import FormField from "../components/forms/FormField.vue";
 import TextInput from "../components/forms/TextInput.vue";
@@ -46,6 +47,9 @@ const isNew = computed(() => route.params.id === "new");
 const bannerId = computed(() => String(route.params.id || ""));
 
 const isLoading = ref(true);
+const loadingAnnouncement = useLoadingAnnouncement(() =>
+  isLoading.value ? "Loading banner…" : "",
+);
 const bannerExists = ref(false);
 const success = ref("");
 
@@ -848,12 +852,17 @@ onMounted(async () => {
       the recovery email is sent.
     </p>
 
+    <!-- Polite live region: stays on the page; its text changes while the
+         skeleton below loads (skeletons are hidden from assistive tech). -->
+    <span class="ogd:sr-only" role="status">{{ loadingAnnouncement }}</span>
+
     <!-- Editor skeleton while the banner and image list load. -->
     <div
       v-if="isLoading"
+      aria-busy="true"
       class="ogd:rounded-[20px] ogd:border ogd:border-gray-100 ogd:bg-white ogd:p-6"
     >
-      <div class="ogd:motion-safe:animate-pulse">
+      <div class="ogd:motion-safe:animate-pulse" aria-hidden="true">
         <div class="ogd:h-4 ogd:w-28 ogd:rounded-md ogd:bg-gray-100"></div>
         <div class="ogd:mt-2 ogd:h-11 ogd:w-full ogd:rounded-xl ogd:bg-gray-100"></div>
         <div class="ogd:mt-5 ogd:h-4 ogd:w-20 ogd:rounded-md ogd:bg-gray-100"></div>
@@ -891,6 +900,10 @@ onMounted(async () => {
             />
           </FormField>
 
+          <!-- Polite live region: the v-if box below is shown, not changed. -->
+          <span class="ogd:sr-only" role="status">{{
+            fieldsError && !imageListFailed ? fieldsError : ""
+          }}</span>
           <div
             v-if="fieldsError && !imageListFailed"
             class="ogd:mt-4 ogd:rounded-[14px] ogd:border ogd:border-destructive/25 ogd:bg-destructive/5 ogd:px-3.5 ogd:py-3 ogd:text-destructive"
@@ -933,9 +946,10 @@ onMounted(async () => {
         <!-- Field mapping form for the selected image. -->
         <div
           v-if="formPayload.image_id && fieldsLoading"
+          aria-busy="true"
           class="ogd:rounded-[20px] ogd:border ogd:border-gray-100 ogd:bg-white ogd:p-6"
         >
-          <div class="ogd:motion-safe:animate-pulse">
+          <div class="ogd:motion-safe:animate-pulse" aria-hidden="true">
             <div class="ogd:h-5 ogd:w-36 ogd:rounded-md ogd:bg-gray-100"></div>
             <div class="ogd:mt-3 ogd:h-4 ogd:w-full ogd:rounded-md ogd:bg-gray-100"></div>
             <div class="ogd:mt-2 ogd:h-4 ogd:w-4/5 ogd:rounded-md ogd:bg-gray-100"></div>
@@ -1182,6 +1196,7 @@ onMounted(async () => {
                changed. -->
           <span class="ogd:sr-only" role="status">{{ saveApi.error.value }}</span>
           <span class="ogd:sr-only" role="status">{{ deleteApi.error.value }}</span>
+          <span class="ogd:sr-only" role="status">{{ success }}</span>
 
           <div
             v-if="saveApi.error.value"

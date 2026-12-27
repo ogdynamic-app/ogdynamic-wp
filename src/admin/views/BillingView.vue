@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 import { useOgdCloudApi } from "../composables/useOgdCloudApi";
+import { useLoadingAnnouncement } from "../composables/useLoadingAnnouncement";
 import AppButton from "../components/AppButton.vue";
 import type { BillingPlan, BillingResponse } from "../types";
 
@@ -9,6 +10,9 @@ const cloudApi = useOgdCloudApi();
 const plan = ref<BillingPlan | null | undefined>();
 
 const isLoading = ref(true);
+const loadingAnnouncement = useLoadingAnnouncement(() =>
+  isLoading.value ? "Loading billing…" : "",
+);
 
 async function loadBilling() {
   isLoading.value = true;
@@ -73,9 +77,14 @@ onMounted(loadBilling);
       The ogdynamic plan for this account and its current billing period.
     </p>
 
+    <!-- Polite live region: stays on the page; its text changes while the
+         skeleton below loads (skeletons are hidden from assistive tech). -->
+    <span class="ogd:sr-only" role="status">{{ loadingAnnouncement }}</span>
+
     <div class="ogd:grid ogd:grid-cols-1 ogd:gap-4.5">
       <article
         v-if="isLoading"
+        aria-busy="true"
         class="ogd:rounded-[20px] ogd:border ogd:border-gray-100 ogd:bg-white ogd:p-6"
       >
         <div class="ogd:motion-safe:animate-pulse" aria-hidden="true">

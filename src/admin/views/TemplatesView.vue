@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from "vue";
 import { RouterLink } from "vue-router";
 import { useOgdApi } from "../composables/useOgdApi";
+import { useLoadingAnnouncement } from "../composables/useLoadingAnnouncement";
 import type { PostTypeOption, TemplatesResponse } from "../types";
 
 import defaultIcon from "../assets/icons/default.svg?raw";
@@ -22,6 +23,9 @@ const postTypes = ref<PostTypeOption[]>([]);
 const isLoading = ref(true);
 const activatedPostTypes = computed(() => new Set(activatedTemplates.value));
 const isLoadingState = computed(() => wordpressApi.loading.value || isLoading.value);
+const loadingAnnouncement = useLoadingAnnouncement(() =>
+  isLoadingState.value ? "Loading templates…" : "",
+);
 
 // Decorative soft-chip accents (mirrors the app's tone badges); primary
 // stays reserved for actions and selection. Each post type maps to a
@@ -90,8 +94,13 @@ onMounted(loadData);
       should use when generating social share images.
     </p>
 
+    <!-- Polite live region: stays on the page; its text changes while the
+         skeleton grid below loads (skeletons are hidden from assistive tech). -->
+    <span class="ogd:sr-only" role="status">{{ loadingAnnouncement }}</span>
+
     <div
       v-if="isLoadingState"
+      aria-busy="true"
       class="ogd:grid ogd:grid-cols-3 ogd:gap-4.5 max-[1100px]:ogd:grid-cols-2 max-[720px]:ogd:grid-cols-1"
     >
       <article

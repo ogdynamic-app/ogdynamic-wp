@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, onMounted } from "vue";
 import { useOgdCloudApi } from "../composables/useOgdCloudApi";
+import { useLoadingAnnouncement } from "../composables/useLoadingAnnouncement";
 import AppButton from "../components/AppButton.vue";
 import type { User } from "../types";
 
@@ -8,6 +9,9 @@ const cloudApi = useOgdCloudApi();
 const account = ref<User | undefined>();
 
 const isLoading = ref(true);
+const loadingAnnouncement = useLoadingAnnouncement(() =>
+  isLoading.value ? "Loading dashboard…" : "",
+);
 
 async function loadAccount() {
   try {
@@ -38,6 +42,10 @@ onMounted(loadAccount);
       Manage the API connection, Open Graph image templates, and cart
       recovery banners for this site.
     </p>
+
+    <!-- Polite live region: stays on the page; its text changes while the
+         skeleton below loads (skeletons are hidden from assistive tech). -->
+    <span class="ogd:sr-only" role="status">{{ loadingAnnouncement }}</span>
 
     <div class="ogd:grid ogd:grid-cols-1 ogd:gap-4.5">
        <article
@@ -139,6 +147,7 @@ onMounted(loadAccount);
       </article>
       <article
          v-else
+         aria-busy="true"
          class="ogd:rounded-[20px] ogd:border ogd:border-gray-100 ogd:bg-white ogd:p-6"
        >
          <div class="ogd:motion-safe:animate-pulse" aria-hidden="true">
