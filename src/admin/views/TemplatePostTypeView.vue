@@ -15,6 +15,7 @@ import type {
 } from "../types";
 import { useOgdApi } from "../composables/useOgdApi";
 import { useOgdCloudApi } from "../composables/useOgdCloudApi";
+import { useLoadingAnnouncement } from "../composables/useLoadingAnnouncement";
 import FormField from "../components/forms/FormField.vue";
 import SearchableSelectInput from "../components/forms/SearchableSelectInput.vue";
 import AppButton from "../components/AppButton.vue";
@@ -48,6 +49,9 @@ const hasMoreCanvases = computed(() => nextCursor.value !== null);
 const canvasesLoading = ref(false);
 const templateLoading = ref(false);
 const templateError = ref("");
+const loadingAnnouncement = useLoadingAnnouncement(() =>
+  wordpressApi.loading.value ? "Loading template…" : "",
+);
 
 const formPayload = reactive<TemplateMapping>({
   template_id: "",
@@ -391,12 +395,17 @@ onMounted(async () => {
       Map an ogdynamic canvas to WordPress sources for this post type.
     </p>
 
+    <!-- Polite live region: stays on the page; its text changes while the
+         skeletons below load (skeletons are hidden from assistive tech). -->
+    <span class="ogd:sr-only" role="status">{{ loadingAnnouncement }}</span>
+
     <!-- Template selector skeleton while the WordPress mapping data loads. -->
     <div
       v-if="wordpressApi.loading.value"
+      aria-busy="true"
       class="ogd:mb-4.5 ogd:rounded-[20px] ogd:border ogd:border-gray-100 ogd:bg-white ogd:p-6"
     >
-      <div class="ogd:motion-safe:animate-pulse">
+      <div class="ogd:motion-safe:animate-pulse" aria-hidden="true">
         <div
           class="ogd:grid ogd:grid-cols-[minmax(0,1fr)_auto] ogd:items-end ogd:gap-4 max-[720px]:ogd:grid-cols-1 max-[720px]:ogd:items-stretch"
         >
@@ -510,6 +519,10 @@ onMounted(async () => {
           </AppButton>
         </div>
       </div>
+      <!-- Polite live region: the v-if box below is shown, not changed. -->
+      <span class="ogd:sr-only" role="status">{{
+        templateError && !canvasListFailed ? templateError : ""
+      }}</span>
       <div
         v-if="templateError && !canvasListFailed"
         class="ogd:mt-4 ogd:rounded-[14px] ogd:border ogd:border-destructive/25 ogd:bg-destructive/5 ogd:px-3.5 ogd:py-3 ogd:text-destructive"
@@ -576,9 +589,10 @@ onMounted(async () => {
       <!-- Mapping form skeleton while the selected template detail loads. -->
       <div
         v-if="formPayload.template_id && templateLoading"
+        aria-busy="true"
         class="ogd:rounded-[20px] ogd:border ogd:border-gray-100 ogd:bg-white ogd:p-6"
       >
-        <div class="ogd:motion-safe:animate-pulse">
+        <div class="ogd:motion-safe:animate-pulse" aria-hidden="true">
           <div class="ogd:h-5 ogd:w-36 ogd:rounded-md ogd:bg-gray-100"></div>
           <div
             class="ogd:mt-3 ogd:h-4 ogd:w-full ogd:rounded-md ogd:bg-gray-100"
@@ -714,6 +728,7 @@ onMounted(async () => {
         >
           {{ wordpressApi.error.value }}
         </div>
+        <span class="ogd:sr-only" role="status">{{ success }}</span>
         <div
           v-if="success"
           class="ogd:mt-4 ogd:rounded-[14px] ogd:border ogd:border-success/25 ogd:bg-success-soft ogd:px-3.5 ogd:py-3 ogd:text-success-text"
@@ -726,9 +741,10 @@ onMounted(async () => {
       <div class="ogd:grid ogd:gap-4 ogd:self-start">
         <div
           v-if="formPayload.template_id && templateLoading"
+          aria-busy="true"
           class="ogd:overflow-hidden ogd:rounded-[20px] ogd:border ogd:border-gray-100 ogd:bg-white"
         >
-          <div class="ogd:motion-safe:animate-pulse">
+          <div class="ogd:motion-safe:animate-pulse" aria-hidden="true">
             <div class="ogd:border-b ogd:border-gray-100 ogd:p-4">
               <div
                 class="ogd:h-5 ogd:w-24 ogd:rounded-md ogd:bg-gray-100"

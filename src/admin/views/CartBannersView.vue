@@ -16,6 +16,7 @@ import {
   imageTypeLabel,
 } from "../types";
 import { useOgdApi } from "../composables/useOgdApi";
+import { useLoadingAnnouncement } from "../composables/useLoadingAnnouncement";
 import UseBannerDialog from "../components/UseBannerDialog.vue";
 import AppButton from "../components/AppButton.vue";
 // Emitted as real asset files (assetsInlineLimit: 0), not data URIs.
@@ -27,6 +28,9 @@ const api = useOgdApi();
 const deleteApi = useOgdApi();
 
 const isLoading = ref(true);
+const loadingAnnouncement = useLoadingAnnouncement(() =>
+  isLoading.value ? "Loading banners…" : "",
+);
 const banners = shallowRef<CartBanner[]>([]);
 const integrations = shallowRef<IntegrationStatus[]>([]);
 
@@ -189,14 +193,18 @@ onMounted(() => {
       </AppButton>
     </div>
 
+    <!-- Polite live region: stays on the page; its text changes while the
+         skeleton below loads (skeletons are hidden from assistive tech). -->
+    <span class="ogd:sr-only" role="status">{{ loadingAnnouncement }}</span>
+
     <!-- List skeleton while the banners load. -->
-    <div v-if="isLoading" class="ogd:mt-7 ogd:grid ogd:gap-4">
+    <div v-if="isLoading" aria-busy="true" class="ogd:mt-7 ogd:grid ogd:gap-4">
       <div
         v-for="item in 2"
         :key="item"
         class="ogd:rounded-[20px] ogd:border ogd:border-gray-100 ogd:bg-white ogd:p-5"
       >
-        <div class="ogd:motion-safe:animate-pulse">
+        <div class="ogd:motion-safe:animate-pulse" aria-hidden="true">
           <div class="ogd:h-4 ogd:w-36 ogd:rounded-md ogd:bg-gray-100"></div>
           <div class="ogd:mt-2 ogd:h-3 ogd:w-48 ogd:rounded-md ogd:bg-gray-100"></div>
         </div>

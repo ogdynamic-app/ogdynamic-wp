@@ -36,11 +36,11 @@ async function connect() {
       <div
          class="ogd:mt-10 ogd:w-full ogd:rounded-2xl ogd:border ogd:border-gray-100 ogd:bg-gray-50 ogd:p-5"
        >
-        <h3
+        <h2
           class="ogd:mb-3 ogd:font-display ogd:text-sm ogd:font-semibold ogd:text-gray-900"
         >
           With ogdynamic, you can:
-        </h3>
+        </h2>
         <ul
           class="ogd:space-y-3"
         >
@@ -55,6 +55,7 @@ async function connect() {
               stroke-width="2"
               stroke-linecap="round"
               stroke-linejoin="round"
+              aria-hidden="true"
             >
               <path d="M20 6 9 17l-5-5" />
             </svg>
@@ -71,6 +72,7 @@ async function connect() {
               stroke-width="2"
               stroke-linecap="round"
               stroke-linejoin="round"
+              aria-hidden="true"
             >
               <path d="M20 6 9 17l-5-5" />
             </svg>
@@ -87,6 +89,7 @@ async function connect() {
               stroke-width="2"
               stroke-linecap="round"
               stroke-linejoin="round"
+              aria-hidden="true"
             >
               <path d="M20 6 9 17l-5-5" />
             </svg>
@@ -103,6 +106,7 @@ async function connect() {
               stroke-width="2"
               stroke-linecap="round"
               stroke-linejoin="round"
+              aria-hidden="true"
             >
               <path d="M20 6 9 17l-5-5" />
             </svg>
